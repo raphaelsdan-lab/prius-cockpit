@@ -26,6 +26,8 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
       - name: Préparer la clé de signature
         if: env.KEYSTORE_BASE64 != ''
         run: |
