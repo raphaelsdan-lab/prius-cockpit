@@ -1,0 +1,37 @@
+package fr.priuscockpit.ui
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import fr.priuscockpit.R
+import fr.priuscockpit.core.Palette
+
+val Saira = FontFamily(Font(R.font.saira_medium, FontWeight.Medium), Font(R.font.saira_bold, FontWeight.Bold))
+val LocalPalette = staticCompositionLocalOf { Palette.DAY }
+
+val Palette.inkC get() = Color(ink)
+val Palette.dimC get() = Color(dim)
+val Palette.lineC get() = Color(faint)
+val Palette.evC get() = Color(ev)
+val Palette.engineC get() = Color(engine)
+val Palette.regenC get() = Color(regen)
+val Palette.warnC get() = Color(warn)
+val Palette.alarmC get() = Color(alarm)
+val Panel = Color(0xFF0D1419)
+
+@Composable
+fun CockpitTheme(night: Boolean, content: @Composable () -> Unit) {
+    val p = if (night) Palette.NIGHT else Palette.DAY
+    val scheme = darkColorScheme(
+        primary = p.evC, onPrimary = Color.Black, background = Color.Black, onBackground = p.inkC,
+        surface = Color.Black, onSurface = p.inkC, surfaceVariant = Panel, onSurfaceVariant = p.dimC,
+        outline = p.dimC, error = p.alarmC,
+    )
+    CompositionLocalProvider(LocalPalette provides p) { MaterialTheme(colorScheme = scheme, content = content) }
+}

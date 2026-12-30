@@ -1,0 +1,248 @@
+{
+ "vehicle": "Toyota Prius 2 (NHW20) 2005",
+ "note": "Formules publiées par la communauté pour des Prius 2004-2009. validated=false : à vérifier sur la voiture avant de s'y fier.",
+ "pids": [
+  {
+   "id": "hv_soc",
+   "name": "Charge batterie HT",
+   "header": "7E3",
+   "request": "21CE",
+   "formula": "0.5*A",
+   "unit": "%",
+   "min": 0,
+   "max": 100,
+   "validated": false
+  },
+  {
+   "id": "hv_current",
+   "name": "Courant batterie HT",
+   "header": "7E3",
+   "request": "21CE",
+   "formula": "(256*B+C)/100-327.68",
+   "unit": "A",
+   "min": -200,
+   "max": 200,
+   "validated": false
+  },
+  {
+   "id": "hv_block_01",
+   "name": "Bloc 1",
+   "header": "7E3",
+   "request": "21CE",
+   "formula": "(256*D+E)/100-327.68",
+   "unit": "V",
+   "min": 5,
+   "max": 25,
+   "validated": false
+  },
+  {
+   "id": "hv_block_02",
+   "name": "Bloc 2",
+   "header": "7E3",
+   "request": "21CE",
+   "formula": "(256*F+G)/100-327.68",
+   "unit": "V",
+   "min": 5,
+   "max": 25,
+   "validated": false
+  },
+  {
+   "id": "hv_block_03",
+   "name": "Bloc 3",
+   "header": "7E3",
+   "request": "21CE",
+   "formula": "(256*H+I)/100-327.68",
+   "unit": "V",
+   "min": 5,
+   "max": 25,
+   "validated": false
+  },
+  {
+   "id": "hv_block_04",
+   "name": "Bloc 4",
+   "header": "7E3",
+   "request": "21CE",
+   "formula": "(256*J+K)/100-327.68",
+   "unit": "V",
+   "min": 5,
+   "max": 25,
+   "validated": false
+  },
+  {
+   "id": "hv_block_05",
+   "name": "Bloc 5",
+   "header": "7E3",
+   "request": "21CE",
+   "formula": "(256*L+M)/100-327.68",
+   "unit": "V",
+   "min": 5,
+   "max": 25,
+   "validated": false
+  },
+  {
+   "id": "hv_block_06",
+   "name": "Bloc 6",
+   "header": "7E3",
+   "request": "21CE",
+   "formula": "(256*N+O)/100-327.68",
+   "unit": "V",
+   "min": 5,
+   "max": 25,
+   "validated": false
+  },
+  {
+   "id": "hv_block_07",
+   "name": "Bloc 7",
+   "header": "7E3",
+   "request": "21CE",
+   "formula": "(256*P+Q)/100-327.68",
+   "unit": "V",
+   "min": 5,
+   "max": 25,
+   "validated": false
+  },
+  {
+   "id": "hv_block_08",
+   "name": "Bloc 8",
+   "header": "7E3",
+   "request": "21CE",
+   "formula": "(256*R+S)/100-327.68",
+   "unit": "V",
+   "min": 5,
+   "max": 25,
+   "validated": false
+  },
+  {
+   "id": "hv_block_09",
+   "name": "Bloc 9",
+   "header": "7E3",
+   "request": "21CE",
+   "formula": "(256*T+U)/100-327.68",
+   "unit": "V",
+   "min": 5,
+   "max": 25,
+   "validated": false
+  },
+  {
+   "id": "hv_block_10",
+   "name": "Bloc 10",
+   "header": "7E3",
+   "request": "21CE",
+   "formula": "(256*V+W)/100-327.68",
+   "unit": "V",
+   "min": 5,
+   "max": 25,
+   "validated": false
+  },
+  {
+   "id": "hv_block_11",
+   "name": "Bloc 11",
+   "header": "7E3",
+   "request": "21CE",
+   "formula": "(256*X+Y)/100-327.68",
+   "unit": "V",
+   "min": 5,
+   "max": 25,
+   "validated": false
+  },
+  {
+   "id": "hv_block_12",
+   "name": "Bloc 12",
+   "header": "7E3",
+   "request": "21CE",
+   "formula": "(256*Z+AA)/100-327.68",
+   "unit": "V",
+   "min": 5,
+   "max": 25,
+   "validated": false
+  },
+  {
+   "id": "hv_block_13",
+   "name": "Bloc 13",
+   "header": "7E3",
+   "request": "21CE",
+   "formula": "(256*AB+AC)/100-327.68",
+   "unit": "V",
+   "min": 5,
+   "max": 25,
+   "validated": false
+  },
+  {
+   "id": "hv_block_14",
+   "name": "Bloc 14",
+   "header": "7E3",
+   "request": "21CE",
+   "formula": "(256*AD+AE)/100-327.68",
+   "unit": "V",
+   "min": 5,
+   "max": 25,
+   "validated": false
+  },
+  {
+   "id": "hv_intake",
+   "name": "Air entrant batterie HT",
+   "header": "7E3",
+   "request": "21CF",
+   "formula": "(256*A+B)/100-327.68",
+   "unit": "°C",
+   "min": -40,
+   "max": 100,
+   "validated": false
+  },
+  {
+   "id": "hv_tb1",
+   "name": "Température batterie TB1",
+   "header": "7E3",
+   "request": "21CF",
+   "formula": "(256*K+L)/100-327.68",
+   "unit": "°C",
+   "min": -40,
+   "max": 100,
+   "validated": false
+  },
+  {
+   "id": "hv_tb2",
+   "name": "Température batterie TB2",
+   "header": "7E3",
+   "request": "21CF",
+   "formula": "(256*M+N)/100-327.68",
+   "unit": "°C",
+   "min": -40,
+   "max": 100,
+   "validated": false
+  },
+  {
+   "id": "hv_tb3",
+   "name": "Température batterie TB3",
+   "header": "7E3",
+   "request": "21CF",
+   "formula": "(256*O+P)/100-327.68",
+   "unit": "°C",
+   "min": -40,
+   "max": 100,
+   "validated": false
+  },
+  {
+   "id": "hv_fan_volts",
+   "name": "Tension ventilateur HT",
+   "header": "7E3",
+   "request": "21CF",
+   "formula": "0.2*C-25.6",
+   "unit": "V",
+   "min": -26,
+   "max": 26,
+   "validated": false
+  },
+  {
+   "id": "hv_fan_level",
+   "name": "Niveau ventilateur HT",
+   "header": "7E3",
+   "request": "21CF",
+   "formula": "I",
+   "unit": "",
+   "min": 0,
+   "max": 6,
+   "validated": false
+  }
+ ]
+}
