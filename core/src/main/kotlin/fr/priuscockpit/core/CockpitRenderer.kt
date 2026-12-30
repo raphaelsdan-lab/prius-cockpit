@@ -32,8 +32,15 @@ data class CockpitFrame(
     val speed: Float,
     val power: Float,
     val zone: DriveZone = DriveZone.READY,
+    /** Puissance totale demandée, en kW. */
+    val demandKw: Float = 0f,
+    val g: GVector? = null,
+    val gPeak: Double = 0.0,
+    val litresPer100: Double? = null,
+    val clock: String? = null,
     val alert: String? = null,
-    val demo: Boolean = false,
+    /** Mention en haut à gauche : « DÉMO », « CONNEXION »… */
+    val badge: String? = null,
 )
 
 data class Palette(
@@ -62,6 +69,8 @@ class CockpitRenderer(private val p: Palette) {
         private const val START = 150f
         private const val SWEEP = 240f
         private const val MAX_KW = 21.0
+        private const val ECO_KW = 20f
+        private const val FULL_KW = 60f
         const val KW_TO_HP = 1.35962
     }
 
@@ -72,30 +81,33 @@ class CockpitRenderer(private val p: Palette) {
     /** Cockpit plein écran : l'essentiel seulement. Le reste est dans les pages en portrait. */
     fun landscape(s: Surface2D, f: CockpitFrame) {
         val h = s.height; val w = s.width; val u = h / 420f
-        val r = min(h * 0.475f, w * 0.225f); val cx = w / 2; val cy = h * 0.565f
+        val r = min(h * 0.455f, w * 0.215f); val cx = w / 2; val cy = h * 0.56f
         gauge(s, f, cx, cy, r)
 
         val st = f.state
         val left = 30 * u; val right = w - left
-        val colW = min(cx - r * 1.16f - left, 210 * u)
-        val top = 178 * u; val bottom = 312 * u
-        readout(s, u, left, top, colW, false, "TEMP. MOTEUR", st.coolant, "°C", 20.0, 110.0, if ((st.coolant ?: 90.0) < 60) p.ev else heat(st.coolant, 98.0, 104.0))
-        readout(s, u, left, bottom, colW, false, "TEMP. BATTERIE", st.hvTempMax, "°C", 10.0, 55.0, heat(st.hvTempMax, 40.0, 45.0))
-        readout(s, u, right, top, colW, true, "CHARGE BATTERIE", st.soc, "%", 40.0, 80.0, if ((st.soc ?: 60.0) < 45) p.warn else p.charge)
-        val hp = if (st.hvPower == null) null else f.power * KW_TO_HP
-        readout(s, u, right, bottom, colW, true, if (f.power < -1) "RECHARGE" else "PUISSANCE ÉLEC.", hp?.let { abs(it) }, "ch", 0.0, MAX_KW * KW_TO_HP, if (f.power < 0) p.charge else p.engine)
+        val colW = min(cx - r * 1.2f - left, 190 * u)
+        readout(s, u, left, 130 * u, colW, "TEMP. MOTEUR", st.coolant, "°C", 20.0, 110.0, if ((st.coolant ?: 90.0) < 60) p.charge else heat(st.coolant, 98.0, 104.0))
+        readout(s, u, left, 243 * u, colW, "TEMP. BATTERIE", st.hvTempMax, "°C", 10.0, 55.0, heat(st.hvTempMax, 40.0, 45.0))
+        readout(s, u, left, 356 * u, colW, "CHARGE BATTERIE", st.soc, "%", 40.0, 80.0, if ((st.soc ?: 60.0) < 45) p.warn else p.charge)
+
+        val gr = min(74 * u, colW / 2)
+        gMeter(s, u, f, right - gr, 142 * u, gr)
+        s.text("CONSO INSTANTANÉE", right, 310 * u, 15 * u, p.dim, Align.RIGHT)
+        s.text((f.litresPer100?.let { if (it >= 30) "30+" else "%.1f".format(java.util.Locale.FRANCE, it) } ?: "--") + " L/100", right, 356 * u, 42 * u, if (f.litresPer100 == null) p.dim else p.ink, Align.RIGHT, true)
+        f.clock?.let { s.text(it, right, 34 * u, 24 * u, p.dim, Align.RIGHT, true) }
 
         if (f.alert != null) {
             val bw = min(w * 0.6f, 430 * u)
             s.box(cx - bw / 2, 3 * u, bw, 31 * u, 15.5f * u, p.alarm)
             s.text(f.alert, cx, 24.5f * u, 17 * u, 0xFFFFFFFF.toInt(), Align.CENTER, true)
         }
-        if (f.demo) s.text("DÉMO", left, 32 * u, 15 * u, p.warn, Align.LEFT, true)
+        f.badge?.let { s.text(it, left, 32 * u, 15 * u, p.warn, Align.LEFT, true) }
     }
 
     /** Cadran seul, centré dans un carré. */
     fun square(s: Surface2D, f: CockpitFrame) =
-        gauge(s, f, s.width / 2, s.height * 0.56f, min(s.width, s.height) * 0.46f)
+        gauge(s, f, s.width / 2, s.height * 0.55f, min(s.width, s.height) * 0.425f)
 
     private fun heat(v: Double?, warn: Double, alarm: Double) = when {
         v == null -> p.dim; v >= alarm -> p.alarm; v >= warn -> p.warn; else -> p.regen
@@ -135,6 +147,18 @@ class CockpitRenderer(private val p: Palette) {
             ray(s, cx, cy, START + end, r * 1.01f, r * 0.72f, r * 0.022f, p.ink)
         }
 
+        // Jauges latérales : recharge à gauche, puissance demandée à droite (verte jusqu'à POWER, puis orange)
+        val ro = r * 1.1f; val ow = r * 0.05f; val span = 76f
+        s.arc(cx, cy, ro, 142f, span, ow, mix(p.faint, p.charge, 0.18f))
+        s.arc(cx, cy, ro, 0f, span / 2, ow, mix(p.faint, p.regen, 0.18f))
+        s.arc(cx, cy, ro, -span / 2, span / 2, ow, mix(p.faint, p.engine, 0.22f))
+        val charge = (-f.power / MAX_KW).coerceIn(0.0, 1.0).toFloat() * span
+        if (charge > 1f) s.arc(cx, cy, ro, 142f, charge, ow, p.charge)
+        val eco = (f.demandKw / ECO_KW).coerceIn(0f, 1f) * span / 2
+        if (eco > 0.7f) s.arc(cx, cy, ro, 38f - eco, eco, ow, p.regen)
+        val pow = ((f.demandKw - ECO_KW) / (FULL_KW - ECO_KW)).coerceIn(0f, 1f) * span / 2
+        if (pow > 0.7f) s.arc(cx, cy, ro, -pow, pow, ow, p.engine)
+
         // Vitesse et mode
         s.text(f.state.speed?.let { "${f.speed.roundToInt()}" } ?: "--", cx, cy + r * 0.19f, r * 0.64f, p.ink, Align.CENTER, true)
         s.text("km/h", cx, cy + r * 0.36f, r * 0.125f, p.dim)
@@ -146,19 +170,34 @@ class CockpitRenderer(private val p: Palette) {
         else s.text(f.state.rpm?.let { "${(f.rpm / 10).roundToInt() * 10} tr/min" } ?: "-- tr/min", cx, cy - r * 0.40f, r * 0.115f, p.dim)
     }
 
-    private fun readout(
-        s: Surface2D, u: Float, x: Float, y: Float, w: Float, rightAligned: Boolean, label: String, value: Double?,
-        unit: String, lo: Double, hi: Double, color: Int,
-    ) {
-        val al = if (rightAligned) Align.RIGHT else Align.LEFT
-        s.text(label, x, y - 50 * u, 16 * u, p.dim, al)
+    /** La bille montre la force ressentie : vers l'avant au freinage, vers l'extérieur en virage. Cercles à 0,25 et 0,5 G. */
+    private fun gMeter(s: Surface2D, u: Float, f: CockpitFrame, x: Float, y: Float, r: Float) {
+        s.arc(x, y, r, 0f, 360f, 2 * u, p.faint)
+        s.arc(x, y, r / 2, 0f, 360f, 1.5f * u, p.faint)
+        s.line(x - r, y, x + r, y, 1.5f * u, p.faint)
+        s.line(x, y - r, x, y + r, 1.5f * u, p.faint)
+        if (f.gPeak > 0.03) s.arc(x, y, r * (f.gPeak / 0.5).coerceAtMost(1.0).toFloat(), 0f, 360f, 1.5f * u, p.dim.alpha(0.6f))
+        val g = f.g
+        if (g != null) {
+            val k = r / 0.5f / maxOf(1.0, g.total / 0.5).toFloat()
+            val bx = x - (g.lat * k).toFloat(); val by = y - (-g.long * k).toFloat()
+            val c = if (g.total >= 0.4) p.alarm else if (g.total >= 0.25) p.warn else p.ink
+            s.line(x, y, bx, by, 3 * u, c.alpha(0.5f))
+            s.box(bx - 8 * u, by - 8 * u, 16 * u, 16 * u, 8 * u, c)
+        }
+        s.text(g?.let { "%.2f G".format(java.util.Locale.FRANCE, it.total) } ?: "Calibrage", x, y + r + 27 * u, 23 * u, if (g == null) p.dim else p.ink, Align.CENTER, true)
+        s.text("max %.2f".format(java.util.Locale.FRANCE, f.gPeak), x, y + r + 45 * u, 14 * u, p.dim)
+    }
+
+    private fun readout(s: Surface2D, u: Float, x: Float, y: Float, w: Float, label: String, value: Double?, unit: String, lo: Double, hi: Double, color: Int) {
+        s.text(label, x, y - 43 * u, 15 * u, p.dim, Align.LEFT)
         val alerting = color == p.alarm || color == p.warn
-        s.text("${value?.roundToInt() ?: "--"} $unit", x, y, 50 * u, if (value == null) p.dim else if (alerting) color else p.ink, al, true)
-        val by = y + 13 * u; val bh = 5 * u
-        s.box(if (rightAligned) x - w else x, by, w, bh, bh / 2, p.faint)
+        s.text("${value?.roundToInt() ?: "--"} $unit", x, y, 44 * u, if (value == null) p.dim else if (alerting) color else p.ink, Align.LEFT, true)
+        val by = y + 12 * u; val bh = 6 * u
+        s.box(x, by, w, bh, bh / 2, p.faint)
         if (value != null) {
             val frac = ((value - lo) / (hi - lo)).coerceIn(0.0, 1.0).toFloat()
-            if (frac > 0.02f) s.box(if (rightAligned) x - w * frac else x, by, w * frac, bh, bh / 2, color)
+            if (frac > 0.03f) s.box(x, by, w * frac, bh, bh / 2, color)
         }
     }
 

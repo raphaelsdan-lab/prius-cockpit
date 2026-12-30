@@ -8,7 +8,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.view.WindowCompat
@@ -19,7 +18,7 @@ import fr.priuscockpit.ui.CockpitTheme
 import fr.priuscockpit.ui.PortraitApp
 
 class MainActivity : ComponentActivity() {
-    private val model: AppModel by viewModels()
+    private val model get() = (application as PriusApp).model
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
@@ -39,8 +38,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onStart() { super.onStart(); model.start() }
-    override fun onStop() { model.stop(); super.onStop() }
+    override fun onStart() { super.onStart(); model.onForeground() }
+    override fun onStop() { model.onBackground(); super.onStop() }
 
     /** Compteur plein écran, écran maintenu allumé. */
     private fun immersive(on: Boolean) {

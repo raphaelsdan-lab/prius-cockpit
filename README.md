@@ -4,7 +4,7 @@ Tableau de bord Android gratuit et hors ligne pour la Toyota Prius 2 (2005), pen
 
 ![Compteur en zone POWER](docs/captures/cockpit-power.png)
 
-**État : version 0.3, mode démo.** Toutes les valeurs sont simulées et l'app ne se connecte pas encore à la voiture.
+**État : version 0.4, mode démo.** Toutes les valeurs sont simulées et l'app ne se connecte pas encore à la voiture.
 
 ## Installer l'app
 

@@ -54,6 +54,18 @@ class FuelTrimMonitor(private val minCoolant: Double = 80.0, private val stableM
             return (airPerLitre(0.05) / airPerLitre(e) - 1) * 100
         }
 
+        /**
+         * Consommation instantanée en L/100 km, estimée à partir du débit d'air. Null sous 5 km/h.
+         * Hypothèse : mélange stœchiométrique ; [e85Share] corrige la teneur en éthanol.
+         */
+        fun litresPer100(maf: Double?, rpm: Double?, speed: Double?, e85Share: Double, e85Ethanol: Double = 0.75): Double? {
+            if (speed == null || speed < 5) return null
+            if (rpm == 0.0) return 0.0
+            if (maf == null) return null
+            val litresPerHour = maf * 3.6 / airPerLitre(e85Share * e85Ethanol + (1 - e85Share) * 0.10)
+            return litresPerHour / speed * 100
+        }
+
         /** Masse d'air (kg) brûlée par litre : densité x rapport air/carburant de chaque composant. */
         private fun airPerLitre(ethanol: Double) = ethanol * 0.789 * 9.0 + (1 - ethanol) * 0.745 * 14.7
     }

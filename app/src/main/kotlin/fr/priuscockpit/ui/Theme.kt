@@ -18,6 +18,7 @@ val LocalPalette = staticCompositionLocalOf { Palette.DAY }
 val Palette.inkC get() = Color(ink)
 val Palette.dimC get() = Color(dim)
 val Palette.lineC get() = Color(faint)
+val Palette.chargeC get() = Color(charge)
 val Palette.evC get() = Color(ev)
 val Palette.engineC get() = Color(engine)
 val Palette.regenC get() = Color(regen)
@@ -29,7 +30,7 @@ val Panel = Color(0xFF0D1419)
 fun CockpitTheme(night: Boolean, content: @Composable () -> Unit) {
     val p = if (night) Palette.NIGHT else Palette.DAY
     val scheme = darkColorScheme(
-        primary = p.evC, onPrimary = Color.Black, background = Color.Black, onBackground = p.inkC,
+        primary = p.chargeC, onPrimary = Color.Black, background = Color.Black, onBackground = p.inkC,
         surface = Color.Black, onSurface = p.inkC, surfaceVariant = Panel, onSurfaceVariant = p.dimC,
         outline = p.dimC, error = p.alarmC,
     )

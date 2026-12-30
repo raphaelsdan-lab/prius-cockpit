@@ -45,6 +45,8 @@ import fr.priuscockpit.core.CockpitRenderer
 import fr.priuscockpit.core.Smoother
 import fr.priuscockpit.core.Surface2D
 import kotlinx.coroutines.delay
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 
 /** Implémentation Android de la surface de dessin. Réutilise ses objets : aucune allocation notable par image. */
 class AndroidSurface(context: Context) : Surface2D {
@@ -112,6 +114,8 @@ fun Gauge(model: AppModel, full: Boolean, modifier: Modifier = Modifier) {
     val rpm = remember { Smoother(0.12) }
     val speed = remember { Smoother(0.18) }
     val power = remember { Smoother(0.15) }
+    val demand = remember { Smoother(0.2) }
+    var clock by remember { mutableStateOf("") }
     var frame by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(Unit) {
@@ -123,15 +127,21 @@ fun Gauge(model: AppModel, full: Boolean, modifier: Modifier = Modifier) {
             rpm.step(s.rpm ?: 0.0, dt)
             speed.step(s.speed ?: 0.0, dt)
             power.step(s.hvPower ?: 0.0, dt)
+            demand.step(model.demandKw.toDouble(), dt)
             frame = now
         }
+    }
+
+    LaunchedEffect(Unit) {
+        val format = DateTimeFormatter.ofPattern("HH:mm")
+        while (true) { clock = LocalTime.now().format(format); delay(5_000) }
     }
 
     androidx.compose.foundation.Canvas(modifier.semantics { contentDescription = "Compteur : vitesse, régime moteur et mode hybride" }) {
         frame // relit l'horloge : force le dessin à chaque image
         val f = CockpitFrame(
             model.state, rpm.value.toFloat(), speed.value.toFloat(), power.value.toFloat(),
-            model.zone, model.alert, demo = true,
+            model.zone, demand.value.toFloat(), model.g, model.gPeak, model.litresPer100, clock, model.alert, badge = model.linkState.badge,
         )
         drawIntoCanvas {
             surface.canvas = it.nativeCanvas

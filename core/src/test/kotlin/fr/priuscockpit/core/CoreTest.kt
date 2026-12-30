@@ -186,6 +186,26 @@ class CoreTest {
         println(seen.groupingBy { it }.eachCount())
         assertEquals(DriveZone.entries.toSet(), seen.toSet())
     }
+    /** Téléphone debout, incliné, puis à plat : les G doivent rester ceux de la voiture. */
+    @Test fun gForceCorrectsTilt() {
+        for (deg in listOf(0.0, 20.0, 45.0, 90.0)) {
+            val a = Math.toRadians(deg); val c = Math.cos(a); val n = Math.sin(a)
+            // « Haut » et « devant » de la voiture, exprimés dans les axes de l'écran
+            val up = listOf(0.0, c, n); val fw = listOf(0.0, n, -c)
+            fun read(long: Double, lat: Double) = List(3) { 9.80665 * (up[it] + long * fw[it] + if (it == 0) lat else 0.0) }
+            val e = GForceEstimator(samples = 10)
+            repeat(10) { val v = read(0.0, 0.0); assertNull(e.add(v[0], v[1], v[2], 0.02)) }
+            var g = GVector()
+            repeat(200) { val v = read(-0.4, 0.2); g = e.add(v[0], v[1], v[2], 0.02)!! }
+            assertEquals("inclinaison $deg", -0.4, g.long, 0.001); assertEquals(0.2, g.lat, 0.001)
+        }
+    }
+    @Test fun consumption() {
+        assertNull(FuelTrimMonitor.litresPer100(10.0, 1500.0, 0.0, 0.7))
+        assertEquals(0.0, FuelTrimMonitor.litresPer100(0.0, 0.0, 50.0, 0.7)!!, 0.0)
+        assertEquals(3.79, FuelTrimMonitor.litresPer100(10.0, 1500.0, 90.0, 0.0)!!, 0.05) // 10 g/s à 90 km/h
+        assertTrue(FuelTrimMonitor.litresPer100(10.0, 1500.0, 90.0, 0.7)!! > 4.4)
+    }
     @Test fun smootherConverges() {
         val s = Smoother(0.1); repeat(120) { s.step(100.0, 1 / 60.0) }
         assertEquals(100.0, s.value, 0.01)

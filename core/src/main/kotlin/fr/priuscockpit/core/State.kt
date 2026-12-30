@@ -22,6 +22,8 @@ data class VehicleState(
     val hvTemps: List<Double> = emptyList(),
     val blocks: List<Double> = emptyList(),
     val fanLevel: Int? = null,
+    /** Débit d'air du moteur, en g/s. */
+    val maf: Double? = null,
 ) {
     val mode: DriveMode
         get() = when {
@@ -43,11 +45,13 @@ enum class DriveZone(val label: String) { READY("PRÊT"), CHARGE("CHARGE"), ECO(
  */
 class ZoneTracker(private val enterKw: Double = 20.0, private val leaveKw: Double = 15.0) {
     private var power = false
+    /** Puissance totale demandée (moteur estimé + batterie), en kW. */
+    var totalKw = 0.0; private set
 
     fun update(s: VehicleState): DriveZone {
         val engineKw = (s.load ?: 0.0) / 100 * (s.rpm ?: 0.0) / 5000 * 57
-        val total = engineKw + maxOf(s.hvPower ?: 0.0, 0.0)
-        power = total >= if (power) leaveKw else enterKw
+        totalKw = engineKw + maxOf(s.hvPower ?: 0.0, 0.0)
+        power = totalKw >= if (power) leaveKw else enterKw
         return when {
             s.mode == DriveMode.REGEN -> DriveZone.CHARGE
             (s.speed ?: 0.0) <= 0.0 -> DriveZone.READY

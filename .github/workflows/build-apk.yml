@@ -2,7 +2,7 @@ name: Construire l'APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   workflow_dispatch:
 
 permissions:
@@ -32,7 +32,13 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/prius.jks"
           echo "SIGNING_KEYSTORE=$RUNNER_TEMP/prius.jks" >> "$GITHUB_ENV"
       - name: Tests
-        run: ./gradlew :core:test
+        run: ./gradlew :core:test :app:testDebugUnitTest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures
+          path: app/build/captures
+          if-no-files-found: ignore
       - name: APK
         run: |
           ./gradlew :app:assembleRelease
@@ -46,7 +52,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v0.3.${GITHUB_RUN_NUMBER}" prius-cockpit.apk \
+          gh release create "v0.4.${GITHUB_RUN_NUMBER}" prius-cockpit.apk \
             --target "$GITHUB_SHA" --latest \
-            --title "Prius Cockpit 0.3.${GITHUB_RUN_NUMBER}" \
+            --title "Prius Cockpit 0.4.${GITHUB_RUN_NUMBER}" \
             --notes "Télécharge prius-cockpit.apk ci-dessous et ouvre-le sur ton téléphone."

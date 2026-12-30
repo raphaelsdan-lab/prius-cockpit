@@ -11,6 +11,9 @@ class PriusSimulator {
     /** 0 = automatique, 1 à 6 = niveau demandé. */
     var fanRequest = 0
 
+    /** G simulés du dernier pas. */
+    var g = GVector(); private set
+
     private val route = listOf(
         0 to 0, 5 to 0, 14 to 28, 24 to 32, 31 to 0, 37 to 0, 50 to 52, 72 to 50, 80 to 30, 88 to 0, 95 to 0,
         112 to 84, 145 to 88, 160 to 110, 180 to 108, 196 to 50, 214 to 48, 226 to 0, 234 to 0,
@@ -25,6 +28,7 @@ class PriusSimulator {
         val accel = (v - speed) / 3.6 / max(dt, 1e-3)
         speed = v
         val ms = v / 3.6
+        g = GVector(accel / 9.81, if (v > 15) 0.22 * sin(t * 0.35) * min(1.0, 60 / v) else 0.0)
         val demand = (1400 * accel * ms + 0.5 * 1.2 * 0.58 * ms * ms * ms + 1400 * 9.81 * 0.010 * ms) / 1000 + 0.4
 
         val want = demand > 11 || soc < 46 || v > 66 || (coolant < 45 && v > 5)
@@ -52,7 +56,7 @@ class PriusSimulator {
             volts12 = 13.9 + 0.08 * sin(t / 7), soc = soc, hvPower = hv,
             hvTemps = listOf(hvTemp - 0.8, hvTemp, hvTemp - 0.3),
             blocks = List(14) { i -> volts + 0.04 * sin(i * 2.1) - if (i == 9) 0.12 + max(0.0, hv) * 0.008 else 0.0 },
-            fanLevel = fan,
+            fanLevel = fan, maf = if (engine) 1.0 + enginePower else 0.0,
         )
     }
 
