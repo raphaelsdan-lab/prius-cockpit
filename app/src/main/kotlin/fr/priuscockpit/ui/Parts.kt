@@ -32,7 +32,10 @@ import java.util.Locale
 object Shapes { val large = RoundedCornerShape(16.dp); val small = RoundedCornerShape(10.dp) }
 
 fun Double?.fmt(decimals: Int = 0, signed: Boolean = false): String =
-    if (this == null) "--" else String.format(Locale.FRANCE, (if (signed) "%+." else "%.") + decimals + "f", this)
+    if (this == null) "--" else {
+        val t = String.format(Locale.FRANCE, (if (signed) "%+." else "%.") + decimals + "f", this)
+        if (t.any { it in '1'..'9' }) t else t.trimStart('+', '-') // jamais « -0 »
+    }
 
 fun Double.asDuration(): String {
     val s = toInt()
