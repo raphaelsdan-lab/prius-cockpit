@@ -263,7 +263,7 @@ private fun SettingsPage(model: AppModel) = Page("Réglages", onBack = { model.s
         else {
             if (!model.live) Toggle("Essayer en vrai pendant la démo", "Mesure les mouvements du téléphone au lieu de les simuler", model.realG, model::chooseRealG)
             BigButton("Recalibrer, voiture arrêtée", Modifier.fillMaxWidth()) { model.calibrateG() }
-            Note("Téléphone sur son support, écran vers toi. À refaire si tu bouges le support.")
+            Note("Téléphone sur son support, écran vers toi. Le réglage se refait tout seul à chaque arrêt, dès que le téléphone ne bouge plus.")
         }
     }
     Card("Launch control") {

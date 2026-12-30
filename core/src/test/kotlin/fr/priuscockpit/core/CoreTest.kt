@@ -197,9 +197,9 @@ class CoreTest {
             val up = listOf(0.0, c, n); val fw = listOf(0.0, n, -c)
             fun read(long: Double, lat: Double) = List(3) { 9.80665 * (up[it] + long * fw[it] + if (it == 0) lat else 0.0) }
             val e = GForceEstimator(samples = 10)
-            repeat(10) { val v = read(0.0, 0.0); assertNull(e.add(v[0], v[1], v[2], 0.02)) }
+            repeat(10) { val v = read(0.0, 0.0); e.add(v[0], v[1], v[2], 0.02, true) }
             var g = GVector()
-            repeat(200) { val v = read(-0.4, 0.2); g = e.add(v[0], v[1], v[2], 0.02)!! }
+            repeat(200) { val v = read(-0.4, 0.2); g = e.add(v[0], v[1], v[2], 0.02, false)!! }
             assertEquals("inclinaison $deg", -0.4, g.long, 0.001); assertEquals(0.2, g.lat, 0.001)
         }
     }

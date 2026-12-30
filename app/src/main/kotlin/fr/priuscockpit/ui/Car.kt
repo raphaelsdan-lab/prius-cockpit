@@ -112,13 +112,13 @@ fun BatteryPage(model: AppModel) = Page("Batterie hybride") {
     val r = model.session.recorder
     Card {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Meter("Charge", s.soc, "%", 40.0, 80.0, p.chargeC, Modifier.weight(1f))
+            Meter("Charge", s.usableCharge, "%", 0.0, 100.0, p.chargeC, Modifier.weight(1f))
             Meter("Température", s.hvTempMax, "°C", 10.0, 55.0, heatColor(s.hvTempMax, 40.0, 45.0), Modifier.weight(1f))
         }
         val hp = s.hvPower.hp()
         StatRow((if ((hp ?: 0.0) < -0.5) "Recharge" else "Puissance fournie") to "${hp?.let { abs(it) }.fmt()} ch", "Tension totale" to "${s.blocks.takeIf { it.isNotEmpty() }?.sum().fmt()} V")
-        StatRow("Charge min / max" to "${r.soc.min.fmt()} / ${r.soc.max.fmt()} %", "Temp. min / max" to "${r.hvTemp.min.fmt()} / ${r.hvTemp.max.fmt()} °C")
-        Note("La Prius garde volontairement la charge entre 40 et 80 % pour ménager la batterie.")
+        StatRow("Charge réelle" to "${s.soc.fmt()} %", "Temp. min / max" to "${r.hvTemp.min.fmt()} / ${r.hvTemp.max.fmt()} °C")
+        Note("La Prius n'utilise que la plage de 40 à 80 % de charge réelle, pour ménager la batterie. « Charge » montre où tu en es dans cette plage, comme l'écran de la voiture.")
     }
     Card("Les 14 blocs") {
         if (s.blocks.isEmpty()) Note("En attente des tensions de la batterie.")

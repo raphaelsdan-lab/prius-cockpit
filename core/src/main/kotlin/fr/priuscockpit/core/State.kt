@@ -45,6 +45,11 @@ data class VehicleState(
             (speed ?: 0.0) > 0 -> DriveMode.EV
             else -> DriveMode.STOP
         }
+    /**
+     * Charge utilisable, comme sur l'écran de la Prius : 0 % = 40 % réels, 100 % = 80 % réels.
+     * La voiture ne sort jamais volontairement de cette plage.
+     */
+    val usableCharge: Double? get() = soc?.let { ((it - 40) / 40 * 100).coerceIn(0.0, 100.0) }
     /** Force de freinage demandée, en % du maximum que le capteur de la voiture sait mesurer. */
     val brakePercent: Double?
         get() = if (brakeRegen == null || brakePads == null) null else ((brakeRegen + brakePads) / BRAKE_FULL * 100).coerceAtMost(100.0)
@@ -103,6 +108,27 @@ class ZoneTracker(private val enterKw: Double = 20.0, private val leaveKw: Doubl
             power -> DriveZone.POWER
             else -> DriveZone.ECO
         }
+    }
+}
+
+/**
+ * Mouvement continu entre des mesures espacées : va vers chaque nouvelle valeur à vitesse constante,
+ * en y mettant le temps qui sépare deux mesures. Sert au volant, lu moins souvent que le reste.
+ */
+class Glide {
+    var value = 0.0; private set
+    private var target = 0.0
+    private var speed = 0.0
+    private var since = 0.0
+    private var started = false
+
+    fun step(goal: Double, dt: Double): Double {
+        since += dt
+        if (!started) { started = true; value = goal; target = goal; return value }
+        if (goal != target) { target = goal; speed = kotlin.math.abs(goal - value) / since.coerceIn(0.12, 0.55); since = 0.0 }
+        val step = speed * dt
+        value = if (kotlin.math.abs(target - value) <= step) target else value + if (target > value) step else -step
+        return value
     }
 }
 

@@ -50,6 +50,7 @@ import fr.priuscockpit.ScreenLock
 import fr.priuscockpit.core.Align
 import fr.priuscockpit.core.CockpitFrame
 import fr.priuscockpit.core.CockpitRenderer
+import fr.priuscockpit.core.Glide
 import fr.priuscockpit.core.LaunchPhase
 import fr.priuscockpit.core.Motion
 import fr.priuscockpit.core.MotionClock
@@ -132,7 +133,7 @@ fun Gauge(model: AppModel, full: Boolean, modifier: Modifier = Modifier) {
     val accel = remember { Smoother(0.07) }
     val regen = remember { Smoother(0.09) }
     val pads = remember { Smoother(0.09) }
-    val steer = remember { Smoother(0.12) }
+    val steer = remember { Glide() }
     val clockwork = remember { MotionClock() }
     var motion by remember { mutableStateOf(Motion(still = true)) }
     val animate = LocalAnimate.current

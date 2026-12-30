@@ -148,7 +148,7 @@ private fun DashboardPage(model: AppModel) = Page("Prius Cockpit") {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Meter("Temp. moteur", s.coolant, "°C", 20.0, 110.0, heatColor(s.coolant, 98.0, 104.0), Modifier.weight(1f))
             Meter("Temp. batterie", s.hvTempMax, "°C", 10.0, 55.0, heatColor(s.hvTempMax, 40.0, 45.0), Modifier.weight(1f))
-            Meter("Charge", s.soc, "%", 40.0, 80.0, p.chargeC, Modifier.weight(1f))
+            Meter("Charge", s.usableCharge, "%", 0.0, 100.0, p.chargeC, Modifier.weight(1f))
         }
     }
     Card("Tous les capteurs") {
@@ -160,7 +160,7 @@ private fun DashboardPage(model: AppModel) = Page("Prius Cockpit") {
         Sensor("Air d'admission", "°C", s.intake, r.intake)
         Sensor("Circuit 12 V", "V", s.volts12, r.volts12, 1)
         Sensor("Temp. batterie", "°C", s.hvTempMax, r.hvTemp)
-        Sensor("Charge batterie", "%", s.soc, r.soc)
+        Sensor("Charge réelle", "%", s.soc, r.soc)
         Sensor("Puissance batterie", "ch", s.hvPower.hp(), r.hvPower, scale = CockpitRenderer.KW_TO_HP)
         Sensor("Écart entre blocs", "V", s.blockDelta, r.blockDelta, 2)
         Note("Min et max depuis le début du trajet. « -- » : capteur absent ou pas encore lu.")

@@ -104,7 +104,7 @@ class CockpitRenderer(private val p: Palette) {
         val colW = min(cx - r * 1.2f - left, 190 * u)
         readout(s, u, left, 130 * u, colW, "TEMP. MOTEUR", st.coolant, "°C", 20.0, 110.0, if ((st.coolant ?: 90.0) < 60) p.charge else heat(st.coolant, 98.0, 104.0), ease(f.motion.boot))
         readout(s, u, left, 243 * u, colW, "TEMP. BATTERIE", st.hvTempMax, "°C", 10.0, 55.0, heat(st.hvTempMax, 40.0, 45.0), ease(f.motion.boot))
-        readout(s, u, left, 356 * u, colW, "CHARGE BATTERIE", st.soc, "%", 40.0, 80.0, if ((st.soc ?: 60.0) < 45) p.warn else p.charge, ease(f.motion.boot))
+        readout(s, u, left, 356 * u, colW, "CHARGE BATTERIE", st.usableCharge, "%", 0.0, 100.0, if ((st.soc ?: 60.0) < 45) p.warn else p.charge, ease(f.motion.boot))
 
         val colR = min(colW, 176 * u); val mid = right - colR / 2
         gMeter(s, u, f, mid, 112 * u, 60 * u)

@@ -139,7 +139,7 @@ class LiveTest {
         val car = FakeCar(); val link = ElmLink(car) { car.now }; link.initialize(); val r = LiveReader(link, { car.now }); r.prepare()
         car.log.clear(); val t0 = car.now; repeat(100) { r.cycle() }
         val core = car.log.count { it.startsWith("21C3") }; val rate = core * 1000.0 / (car.now - t0)
-        println("lectures conduite : %.1f par seconde a 80 ms".format(rate)); assertTrue(rate > 2.8)
+        println("lectures conduite : %.1f par seconde a 80 ms".format(rate)); assertTrue(rate > 1.8)
     }
     @Test fun worksWithoutBatching() = run(FakeCar(batching = false), 80) { s, _ -> check(s) }
     @Test fun worksWithoutHybridEcu() = run(FakeCar(hvEcu = false), 60) { s, _ -> check(s); assertNull(s.soc); assertNull(s.hvPower); assertTrue(s.blocks.isEmpty()) }
@@ -231,6 +231,31 @@ class LiveTest {
         brake(60.0, 40.0 to 0.0, 100.0 to 15.0); brake(80.0, 40.0 to 4.0, 80.0 to 15.0)
         brake(12.0, 40.0 to 0.0, 20.0 to 90.0) // trop lent : ignoré
         assertEquals(3, b.samples.size); assertEquals(115 / 5.12, b.threshold!!, 1.5)
+    }
+    @Test fun gForceRelearnsWhenPhoneIsMovedAtStop() {
+        val e = GForceEstimator(samples = 30)
+        repeat(30) { e.add(0.0, 9.81, 0.0, 0.02, true) } // debout
+        assertEquals(0.0, e.add(0.0, 9.81, 0.0, 0.02, true)!!.total, 0.001)
+        var seen: GVector? = GVector(); var hidden = false
+        repeat(90) { seen = e.add(0.0, 1.0, 9.76, 0.02, true); if (seen == null) hidden = true } // posé à plat
+        assertEquals(0.0, seen!!.total, 0.001)
+        repeat(100) { seen = e.add(0.0, 1.0 - 0.0, 9.76, 0.02, false) }
+        assertEquals(0.0, seen!!.total, 0.001)
+        // En roulant, une accélération qui dure n'est jamais apprise comme position de repos.
+        repeat(300) { seen = e.add(2.94, 1.0, 9.76, 0.02, false) }
+        assertEquals(0.3, seen!!.lat, 0.01)
+    }
+    @Test fun gForceWaitsForStillness() {
+        val e = GForceEstimator(samples = 30)
+        repeat(100) { i -> assertNull(e.add(if (i % 2 == 0) 3.0 else -3.0, 9.3, 0.0, 0.02, true)) }
+    }
+    @Test fun usableChargeMatchesPriusScreen() {
+        assertEquals(27.5, VehicleState(0, soc = 51.0).usableCharge!!, 0.001); assertEquals(0.0, VehicleState(0, soc = 38.0).usableCharge!!, 0.0)
+    }
+    @Test fun glideMovesContinuously() {
+        val g = Glide(); g.step(0.0, 0.016); repeat(25) { g.step(0.0, 0.016) }
+        val seen = (1..25).map { g.step(90.0, 0.016) }
+        assertTrue(seen.zipWithNext().all { (a, b) -> b > a && b - a < 8 }); repeat(5) { g.step(90.0, 0.016) }; assertEquals(90.0, g.value, 0.0)
     }
     @Test fun steeringSign() {
         assertEquals(-666.0, LiveReader.steeringAngle(0x01, 0xBC), 0.0); assertEquals(660.0, LiveReader.steeringAngle(0x0E, 0x48), 0.0)

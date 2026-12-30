@@ -557,17 +557,19 @@ class AppModel(private val app: Application) : SensorEventListener {
         // L'écran a tourné : les axes changent, il faut réapprendre la position de repos.
         val now = display?.rotation ?: Surface.ROTATION_0
         if (now != rotation) { rotation = now; calibrateG() }
-        // Pas de calibrage en roulant : la position de repos serait fausse.
-        if (!estimator.calibrated && live && (state.speed ?: 1.0) > 0) return
+        // La position de repos ne s'apprend qu'à l'arrêt : en roulant, elle serait fausse.
+        val stopped = !live || state.speed == 0.0
         val dt = if (sensorNanos == 0L) 0.02 else (e.timestamp - sensorNanos) / 1e9
         sensorNanos = e.timestamp
         val x = e.values[0].toDouble(); val y = e.values[1].toDouble(); val z = e.values[2].toDouble()
-        publishG(when (now) {
-            Surface.ROTATION_90 -> estimator.add(-y, x, z, dt)
-            Surface.ROTATION_180 -> estimator.add(-x, -y, z, dt)
-            Surface.ROTATION_270 -> estimator.add(y, -x, z, dt)
-            else -> estimator.add(x, y, z, dt)
-        })
+        val v = when (now) {
+            Surface.ROTATION_90 -> estimator.add(-y, x, z, dt, stopped)
+            Surface.ROTATION_180 -> estimator.add(-x, -y, z, dt, stopped)
+            Surface.ROTATION_270 -> estimator.add(y, -x, z, dt, stopped)
+            else -> estimator.add(x, y, z, dt, stopped)
+        }
+        if (estimator.moved) gPeak = 0.0
+        publishG(v)
     }
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 

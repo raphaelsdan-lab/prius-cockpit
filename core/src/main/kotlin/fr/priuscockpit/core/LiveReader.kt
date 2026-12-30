@@ -53,16 +53,23 @@ class LiveReader(
             Task(8_000) { extended("7E3", "21CF") },
             Task(45_000) { extended("7E3", "21D0") },
             Task(15_000) { voltage() },
-        ) + if (withSteering) listOf(Task(900) { steering() }) else emptyList()
+        )
     }
 
     /** Pendant un départ chronométré : ne lit que la conduite, pour chronométrer plus finement. */
     var turbo = false
 
+    private val wheel = Task(0) { steering() }
+
     /** Un tour de lecture : la conduite, puis au plus une autre demande, la plus en retard. */
     suspend fun cycle(): VehicleState {
         core.forEach { attempt(it) }
         if (ext["mg2_rpm"].let { it == null || clock() - it.at > 1_500 }) standard(fast) // repli si le calculateur hybride se tait
+        // Volant : souvent en manœuvre, où il bouge beaucoup, moins souvent sur route.
+        if (withSteering && !turbo && wheel.next <= clock()) {
+            attempt(wheel)
+            if (wheel.fails < 3) wheel.next = clock() + if ((value("mg2_rpm", 1_500) ?: 0.0).let { kotlin.math.abs(it) } < 900) 120 else 500
+        }
         if (!turbo && ++round % 2 == 0) {
             val now = clock()
             tasks.filter { it.next <= now }.minByOrNull { it.next }?.let { attempt(it) }
