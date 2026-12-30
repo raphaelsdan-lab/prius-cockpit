@@ -32,12 +32,12 @@ class Awt(private val g: Graphics2D, override val width: Float, override val hei
 fun main(a: Array<String>) {
     System.setProperty("java.awt.headless", "true")
     val fonts = File(a[0]); val out = File(a[1]).apply { mkdirs() }
-    val sim = PriusSimulator(); val zones = ZoneTracker(); val blend = BrakeBlend(); val trip = TripRecorder(); val states = mutableListOf<CockpitFrame>()
+    val sim = PriusSimulator(); val zones = ZoneTracker(); val blend = RegenLimit(); val trip = TripRecorder(); val states = mutableListOf<CockpitFrame>()
     for (i in 0..4000) {
         if (i == 2600) sim.overheat = true
-        val s = sim.step(0.1, i * 100L); trip.add(s); blend.add(s)
+        val s = sim.step(0.1, i * 100L); trip.add(s)
         states += CockpitFrame(s, s.rpm!!.toFloat(), s.speed!!.toFloat(), s.hvPower!!.toFloat(), zones.update(s), zones.totalKw.toFloat(), sim.g, 0.31,
-            s.accel!!.toFloat(), (s.brakeRegen!! / 5.12).toFloat(), (s.brakePads!! / 5.12).toFloat(), blend.threshold, s.steering!!.toFloat(), "14:32",
+            s.accel!!.toFloat(), (s.brakeRegen!! / 4.96).toFloat(), (s.brakePads!! / 4.96).toFloat(), blend.percent(s.speed!!), s.steering!!.toFloat(), "14:32",
             if (s.hvTempMax!! >= 45) "Batterie hybride : ${s.hvTempMax!!.toInt()} °C" else null, badge = "DÉMO")
     }
     fun save(name: String, w: Int, h: Int, draw: (Surface2D) -> Unit) {
@@ -65,10 +65,10 @@ fun main(a: Array<String>) {
     for (i in 1..1100) {
         val time = i / 60.0
         val s = demo.step(1 / 60.0, 30_000 + (i * 1000L / 60)); val zone = z.update(s); launch.update(s, demo.g.total)
-        blend.add(s); val m = clock.step(1 / 60.0, day.zoneColor(zone), launch.phase, true)
+        val m = clock.step(1 / 60.0, day.zoneColor(zone), launch.phase, true)
         val name = shots.entries.firstOrNull { kotlin.math.abs(it.key - time) < 0.008 }?.value ?: continue
         val f = CockpitFrame(s, s.rpm!!.toFloat(), s.speed!!.toFloat(), s.hvPower!!.toFloat(), zone, z.totalKw.toFloat(), demo.g, launch.gMax,
-            s.accel!!.toFloat(), (s.brakeRegen!! / 5.12).toFloat(), (s.brakePads!! / 5.12).toFloat(), blend.threshold, s.steering!!.toFloat(), "14:32", null, launch.phase, launch.held, launch.elapsed, launch.result, m, "DÉMO")
+            s.accel!!.toFloat(), (s.brakeRegen!! / 4.96).toFloat(), (s.brakePads!! / 4.96).toFloat(), blend.percent(s.speed!!), s.steering!!.toFloat(), "14:32", null, launch.phase, launch.held, launch.elapsed, launch.result, m, "DÉMO")
         save(name, 1852, 842) { day.landscape(it, f) }
     }
     for ((n, b) in listOf("allumage-1" to 0.25f, "allumage-2" to 0.6f)) save(n, 1852, 842) { day.landscape(it, eng.copy(motion = Motion(1f, b))) }

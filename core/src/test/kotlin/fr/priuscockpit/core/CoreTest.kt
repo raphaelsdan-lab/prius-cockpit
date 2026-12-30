@@ -84,7 +84,7 @@ class CoreTest {
     }
     @Test fun unverifiedPidsStayFlagged() {
         val v = ProfileLoader.prius2().associate { it.id to it.validated }
-        assertTrue(v.getValue("hv_soc")); assertFalse(v.getValue("regen_nm")); assertFalse(v.getValue("master_nm"))
+        assertTrue(v.getValue("hv_soc")); assertFalse(v.getValue("regen_request_nm"))
     }
     @Test fun formulas() {
         assertEquals(14.0, Formula("2+3*4").eval(emptyList())!!, 0.0)

@@ -181,7 +181,7 @@ class LiveReader(
             loop = s(StdPid.FUEL_STATUS, 10_000)?.let { LoopStatus.of(it.toInt()) } ?: LoopStatus.UNKNOWN,
             volts12 = s(StdPid.MODULE_VOLTAGE, 30_000) ?: atrv.fresh(40_000),
             soc = e("hv_soc", 10_000),
-            hvPower = motorsKw()?.takeIf { measuredKw() != null }?.let(split::batteryKw) ?: measuredKw(),
+            hvPower = motorsKw()?.takeIf { split.calibrated }?.let(split::batteryKw) ?: measuredKw(),
             resistances = (1..14).mapNotNull { e("hv_res_%02d".format(it), 120_000) }.takeIf { it.size == 14 }.orEmpty(),
             hvTemps = (1..3).mapNotNull { e("hv_tb$it", 40_000) },
             blocks = blocks,

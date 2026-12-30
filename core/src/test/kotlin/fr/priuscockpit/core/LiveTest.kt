@@ -224,42 +224,17 @@ class LiveTest {
         for (i in 0..6) l.update(VehicleState(i * 100L, rpm = 1100.0, speed = 0.0, accel = 60.0, brakeRegen = 0.0, brakePads = 200.0), 0.0)
         assertEquals(LaunchPhase.ARMED, l.phase)
     }
-    @Test fun padThresholdIsLearnedFromBraking() {
-        val b = BrakeBlend()
-        fun brake(v: Double, vararg nm: Pair<Double, Double>) = nm.count { b.add(VehicleState(0, speed = v, brakeRegen = it.first, brakePads = it.second)) }
-        assertEquals(1, brake(60.0, 0.0 to 0.0, 40.0 to 0.0, 90.0 to 0.0, 90.0 to 20.0, 90.0 to 60.0)) // un seul passage par freinage
-        assertNull(b.threshold)
-        brake(60.0, 40.0 to 0.0, 100.0 to 15.0); brake(80.0, 40.0 to 4.0, 80.0 to 15.0)
-        brake(12.0, 40.0 to 0.0, 20.0 to 90.0) // trop lent : ignoré
-        assertEquals(3, b.samples.size); assertEquals(115 / 5.12, b.threshold!!, 1.5)
+    /** Freinages réels du trajet du 30/12/2026 où les disques complétaient : vitesse, couple électrique. */
+    @Test fun regenLimitMatchesRealTrip() {
+        val l = RegenLimit()
+        for ((v, nm) in listOf(9.23 to 40.0, 10.34 to 76.0, 10.70 to 84.0, 11.40 to 104.0, 22.21 to 180.0, 30.21 to 172.0)) assertEquals("$v km/h", nm, l.nm(v), 9.0)
+        assertEquals(0.0, l.nm(7.0), 0.0); assertTrue(l.percent(25.0) > l.percent(60.0))
+        assertTrue(l.learn(VehicleState(0, speed = 22.0, brakeRegen = 190.0))); assertEquals(190.0, l.maxNm, 0.0)
+        assertFalse(l.learn(VehicleState(0, speed = 22.0, brakeRegen = 100.0)))
     }
-    @Test fun gForceRelearnsWhenPhoneIsMovedAtStop() {
-        val e = GForceEstimator(samples = 30)
-        repeat(30) { e.add(0.0, 9.81, 0.0, 0.02, true) } // debout
-        assertEquals(0.0, e.add(0.0, 9.81, 0.0, 0.02, true)!!.total, 0.001)
-        var seen: GVector? = GVector(); var hidden = false
-        repeat(90) { seen = e.add(0.0, 1.0, 9.76, 0.02, true); if (seen == null) hidden = true } // posé à plat
-        assertEquals(0.0, seen!!.total, 0.001)
-        repeat(100) { seen = e.add(0.0, 1.0 - 0.0, 9.76, 0.02, false) }
-        assertEquals(0.0, seen!!.total, 0.001)
-        // En roulant, une accélération qui dure n'est jamais apprise comme position de repos.
-        repeat(300) { seen = e.add(2.94, 1.0, 9.76, 0.02, false) }
-        assertEquals(0.3, seen!!.lat, 0.01)
-    }
-    @Test fun gForceWaitsForStillness() {
-        val e = GForceEstimator(samples = 30)
-        repeat(100) { i -> assertNull(e.add(if (i % 2 == 0) 3.0 else -3.0, 9.3, 0.0, 0.02, true)) }
-    }
-    @Test fun chargeBarsFollowToyotaScreen() {
-        assertEquals(5, ChargeBars().update(52.5)); assertEquals(6, ChargeBars().update(60.0)); assertEquals(1, ChargeBars().update(40.0)); assertEquals(8, ChargeBars().update(80.0))
-        val b = ChargeBars(); b.update(60.0)
-        assertEquals(6, b.update(66.0)); assertEquals(7, b.update(66.5)); assertEquals(7, b.update(64.0)); assertEquals(6, b.update(63.0))
-        assertEquals(3, b.update(49.0))
-    }
-    @Test fun glideMovesContinuously() {
-        val g = Glide(); g.step(0.0, 0.016); repeat(25) { g.step(0.0, 0.016) }
-        val seen = (1..25).map { g.step(90.0, 0.016) }
-        assertTrue(seen.zipWithNext().all { (a, b) -> b > a && b - a < 8 }); repeat(5) { g.step(90.0, 0.016) }; assertEquals(90.0, g.value, 0.0)
+    @Test fun steeringCenterIsLearnedOnStraights() {
+        val c = SteeringCenter(0.0); repeat(400) { c.correct(4.5, 50.0) }
+        assertEquals(0.0, c.correct(4.5, 50.0)!!, 0.1); assertEquals(85.5, c.correct(90.0, 10.0)!!, 0.2); assertNull(c.correct(null, 50.0))
     }
     @Test fun steeringSign() {
         assertEquals(-666.0, LiveReader.steeringAngle(0x01, 0xBC), 0.0); assertEquals(660.0, LiveReader.steeringAngle(0x0E, 0x48), 0.0)

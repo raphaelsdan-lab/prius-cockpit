@@ -55,31 +55,42 @@ data class VehicleState(
     val hvTempMax: Double? get() = hvTemps.maxOrNull()
     val blockDelta: Double? get() = if (blocks.size < 2) null else blocks.max() - blocks.min()
 
-    companion object { const val BRAKE_FULL = 512.0 }
+    companion object {
+        /** Butée du capteur, atteinte pied au plancher à l'arrêt (trajet du 30/12/2026). */
+        const val BRAKE_FULL = 496.0
+    }
 }
 
 /**
- * Apprend à partir de quel appui les plaquettes prennent le relais du freinage électrique, d'après les mesures.
- * Sous 20 km/h la Prius réduit d'elle-même la récupération : ces freinages sont ignorés.
+ * Limite du freinage électrique selon la vitesse. Au-delà, les disques complètent.
+ * Constantes relevées sur la Prius 2005 du propriétaire : rien sous 8 km/h, puis 30 Nm de plus par km/h,
+ * plafond de couple, et plafond de puissance à haute vitesse. Les plafonds montent si la voiture fait mieux.
  */
-class BrakeBlend(initial: List<Double> = emptyList()) {
-    private val seen = ArrayDeque(initial)
-    private var regenOnly = false
+class RegenLimit(var maxNm: Double = 180.0, var maxKw: Double = 19.5) {
+    private fun mg2Rpm(kmh: Double) = kmh / 0.0283
 
-    val samples: List<Double> get() = seen.toList()
-    /** Médiane des derniers passages, ou null avant trois freinages observés. */
-    val threshold: Double? get() = if (seen.size < 3) null else seen.sorted().let { it[it.size / 2] }
+    /** Vrai si un plafond vient d'être relevé. */
+    fun learn(s: VehicleState): Boolean {
+        val nm = s.brakeRegen ?: return false; val v = s.speed ?: return false
+        val kw = nm * mg2Rpm(v) / 9549
+        val better = nm in maxNm + 1..220.0 || kw in maxKw + 0.3..26.0
+        if (nm in maxNm..220.0) maxNm = nm
+        if (kw in maxKw..26.0) maxKw = kw
+        return better
+    }
 
-    /** Renvoie vrai quand un nouveau passage vient d'être mesuré. */
-    fun add(s: VehicleState): Boolean {
-        val pct = s.brakePercent
-        if (pct == null || (s.speed ?: 0.0) < 20 || (s.brakeRegen ?: 0.0) < 12) { regenOnly = false; return false }
-        if (!s.padsActive) { regenOnly = true; return false }
-        if (!regenOnly) return false
-        regenOnly = false
-        seen.addLast(pct)
-        if (seen.size > 25) seen.removeFirst()
-        return true
+    fun nm(kmh: Double): Double =
+        if (kmh <= 7.9) 0.0 else minOf(maxNm, 30 * (kmh - 7.9), maxKw * 9549 / mg2Rpm(kmh))
+    /** Même limite, en % d'appui sur le frein. */
+    fun percent(kmh: Double) = nm(kmh) / VehicleState.BRAKE_FULL * 100
+}
+
+/** Retrouve le vrai zéro du volant en ligne droite : la crémaillère et le capteur ont toujours un léger décalage. */
+class SteeringCenter(var offset: Double = 4.5) {
+    fun correct(raw: Double?, kmh: Double?): Double? {
+        if (raw == null) return null
+        if ((kmh ?: 0.0) > 28 && kotlin.math.abs(raw - offset) < 12) offset = (offset + (raw - offset) * 0.02).coerceIn(-15.0, 15.0)
+        return raw - offset
     }
 }
 

@@ -11,6 +11,8 @@ class PowerSplit(private val split: Double = 30.0 / 108) {
     /** km/h par tr/min de MG2. Valeur de départ : pneus 185/65 R15, puis recalée sur la vitesse OBD. */
     var kmhPerRpm = 0.0283; private set
     private var batteryOffset = 0.0
+    /** Vrai dès qu'une vraie mesure de la batterie a permis de caler l'estimation. */
+    var calibrated = false; private set
 
     fun engineRpm(mg1: Double, mg2: Double): Double = (mg1 * split + mg2 * (1 - split)).let { if (it < 120) 0.0 else it }
     fun speed(mg2: Double): Double = (abs(mg2) * kmhPerRpm).let { if (it < 0.5) 0.0 else it }
@@ -23,7 +25,7 @@ class PowerSplit(private val split: Double = 30.0 / 108) {
 
     /** Estimation rapide de la puissance batterie, recalée à chaque vraie mesure (pertes, climatisation, 12 V). */
     fun batteryKw(motors: Double) = motors + batteryOffset
-    fun calibrateBattery(measured: Double, motors: Double) { batteryOffset += (measured - motors).coerceIn(-6.0, 6.0).let { (it - batteryOffset) * 0.3 } }
+    fun calibrateBattery(measured: Double, motors: Double) { calibrated = true; batteryOffset += (measured - motors).coerceIn(-6.0, 6.0).let { (it - batteryOffset) * 0.3 } }
 
     fun calibrateSpeed(obd: Double, mg2: Double) {
         if (obd < 30 || abs(mg2) < 500) return

@@ -1,6 +1,6 @@
 {
  "vehicle": "Toyota Prius 2 (NHW20) 2005",
- "note": "validated=true : cohérent sur la Prius 2005 du propriétaire (relevé du 30/12/2026, à l'arrêt). validated=false : reste à vérifier en roulant ou en freinant.",
+ "note": "validated=true : cohérent sur la Prius 2005 du propriétaire (relevé à l'arrêt et trajet du 30/12/2026).",
  "pids": [
   {
    "id": "hv_soc",
@@ -253,7 +253,7 @@
    "unit": "Nm",
    "min": 0,
    "max": 400,
-   "validated": false
+   "validated": true
   },
   {
    "id": "regen_request_nm",
@@ -275,7 +275,7 @@
    "unit": "Nm",
    "min": -512,
    "max": 508,
-   "validated": false
+   "validated": true
   },
   {
    "id": "inverter1",
@@ -330,7 +330,7 @@
    "unit": "%",
    "min": 0,
    "max": 100,
-   "validated": false
+   "validated": true
   },
   {
    "id": "mg2_rpm",
@@ -341,7 +341,7 @@
    "unit": "tr/min",
    "min": -16383,
    "max": 16383,
-   "validated": false
+   "validated": true
   },
   {
    "id": "mg2_nm",
@@ -352,7 +352,7 @@
    "unit": "Nm",
    "min": -500,
    "max": 500,
-   "validated": false
+   "validated": true
   },
   {
    "id": "mg1_rpm",

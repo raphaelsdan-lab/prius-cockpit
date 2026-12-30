@@ -15,7 +15,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = build
-        versionName = "0.9.$build"
+        versionName = "0.10.$build"
     }
     signingConfigs {
         if (keystorePath != null) create("stable") {

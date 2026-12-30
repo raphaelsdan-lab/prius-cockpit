@@ -18,7 +18,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import fr.priuscockpit.core.AlertGate
 import fr.priuscockpit.core.AlertLevel
-import fr.priuscockpit.core.BrakeBlend
 import fr.priuscockpit.core.CarSilentException
 import fr.priuscockpit.core.DriveZone
 import fr.priuscockpit.core.Dtc
@@ -36,7 +35,9 @@ import fr.priuscockpit.core.LinkStats
 import fr.priuscockpit.core.LiveReader
 import fr.priuscockpit.core.PriusSimulator
 import fr.priuscockpit.core.Readiness
+import fr.priuscockpit.core.RegenLimit
 import fr.priuscockpit.core.Smoother
+import fr.priuscockpit.core.SteeringCenter
 import fr.priuscockpit.core.SprintTimer
 import fr.priuscockpit.core.Track
 import fr.priuscockpit.core.TripLog
@@ -162,8 +163,9 @@ class AppModel(private val app: Application) : SensorEventListener {
     var best100 by mutableStateOf(prefs.getFloat("best100", 0f).takeIf { it > 0 }); private set
 
     // Pédales
-    private var blend = BrakeBlend()
-    /** Appui de frein (%) où les plaquettes prennent le relais, appris au fil des freinages. */
+    private val regenLimit = RegenLimit(prefs.getFloat("regenNm", 180f).toDouble(), prefs.getFloat("regenKw", 19.5f).toDouble())
+    private val center = SteeringCenter(prefs.getFloat("steeringCenter", 4.5f).toDouble())
+    /** Appui de frein (%) au-delà duquel les disques complètent, à la vitesse actuelle. */
     var padThreshold by mutableStateOf<Double?>(null); private set
     /** Une quinzaine de secondes de pédales : accélérateur, frein électrique, plaquettes, en %. */
     val telemetry = mutableStateListOf<Triple<Double?, Double?, Double?>>()
@@ -308,7 +310,7 @@ class AppModel(private val app: Application) : SensorEventListener {
                             adapter = l.adapter
                             (reader ?: LiveReader(l, android.os.SystemClock::elapsedRealtime, invertCurrent, steeringOn, ::journal).also { it.prepare() }).also { reader = it }
                         }
-                        val s = r.cycle().copy(timeMs = System.currentTimeMillis())
+                        val s = r.cycle().let { it.copy(timeMs = System.currentTimeMillis(), steering = center.correct(it.steering, it.speed)) }
                         if (s.rpm == null && s.speed == null) { reader = null; throw CarSilentException(fr.priuscockpit.core.ElmError.NO_DATA) }
                         failures = 0; lastOk = android.os.SystemClock.elapsedRealtime()
                         if (linkState != LinkState.LIVE) setLink(LinkState.LIVE, "")
@@ -356,8 +358,8 @@ class AppModel(private val app: Application) : SensorEventListener {
         demandKw = zones.totalKw.toFloat()
         litresPer100 = FuelTrimMonitor.litresPer100(s.maf, s.rpm, s.speed, e85Share / 100.0)?.let { consumption.step(it, dt) }
         trackLaunch(s)
-        if (blend.add(s) && live) prefs.edit().putString("blend", blend.samples.joinToString(";")).apply()
-        padThreshold = blend.threshold
+        if (live && regenLimit.learn(s)) prefs.edit().putFloat("regenNm", regenLimit.maxNm.toFloat()).putFloat("regenKw", regenLimit.maxKw.toFloat()).apply()
+        padThreshold = s.speed?.takeIf { it > 3 }?.let { regenLimit.percent(it) }
         telemetry += Triple(s.accel, s.brakeRegen?.let { it / VehicleState.BRAKE_FULL * 100 }, s.brakePads?.let { it / VehicleState.BRAKE_FULL * 100 })
         if (telemetry.size > 150) telemetry.removeAt(0)
         fuel.add(s)
@@ -367,7 +369,7 @@ class AppModel(private val app: Application) : SensorEventListener {
             summary = session.recorder.summary()
             missing = fuel.missing()
             checkAlerts(s)
-            if (live && ++tick % 30 == 0) saveSession(minKm = 0.1)
+            if (live && ++tick % 30 == 0) { saveSession(minKm = 0.1); prefs.edit().putFloat("steeringCenter", center.offset.toFloat()).apply() }
         }
     }
 
@@ -415,7 +417,6 @@ class AppModel(private val app: Application) : SensorEventListener {
         session = Session(movingAbove.toDouble(), !live)
         summary = session.recorder.summary()
         speedHistory.clear(); hvTempHistory.clear(); telemetry.clear()
-        blend = BrakeBlend(if (live) prefs.getString("blend", "").orEmpty().split(';').mapNotNull { it.toDoubleOrNull() } else emptyList())
         gPeak = 0.0
     }
 
@@ -469,7 +470,7 @@ class AppModel(private val app: Application) : SensorEventListener {
         if (raw.size > 16_000) raw.removeFirst()
         if (raw.size % 50 == 0 || raw.size < 50) rawCount = raw.size
     }
-    fun rawText() = "Prius Cockpit ${BuildConfig.VERSION_NAME}, journal de conduite, seuil disques ${padThreshold ?: "-"}\n" + raw.joinToString("\n")
+    fun rawText() = "Prius Cockpit ${BuildConfig.VERSION_NAME}, journal de conduite, récupération max ${regenLimit.maxNm} Nm / ${regenLimit.maxKw} kW\n" + raw.joinToString("\n")
     fun clearRaw() { raw.clear(); rawCount = 0 }
 
     private fun log(s: String) { terminal += s; while (terminal.size > 500) terminal.removeAt(0) }

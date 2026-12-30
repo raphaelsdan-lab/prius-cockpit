@@ -50,8 +50,7 @@ class PriusSimulator {
         // Freinage : l'électrique d'abord, dans ses limites de couple et de puissance, les plaquettes pour le reste
         val mg2 = max(v * 35.7, 60.0)
         val braking = if (accel < -0.25) (-demand).coerceAtLeast(0.0) * 9549 / mg2 else 0.0
-        val fade = ((v - 6) / 8).coerceIn(0.0, 1.0)
-        val regen = minOf(braking, 160.0, 19 * 9549 / mg2) * fade
+        val regen = min(braking, limit.nm(v))
         val pads = if (holding) 300.0 else braking - regen
         val pedal = if (launch >= stopAt + 0.4) 100.0 else if (accel < -0.25) 0.0 else (max(0.0, demand) / 50 * 100).coerceAtMost(100.0)
         val wheel = if (v > 15) Math.toDegrees(g.lat * 9.81 * 2.7 * 15 / (ms * ms)).coerceIn(-300.0, 300.0) else 0.0
@@ -77,6 +76,7 @@ class PriusSimulator {
 
     private var launch = -1.0
     private val bars = ChargeBars()
+    private val limit = RegenLimit()
 
     /** Rejoue un départ frein + accélérateur : arrêt, maintien vers 2 500 tr/min, puis pleine puissance. */
     fun startLaunch() { launch = 0.0; launchFrom = speed; stopAt = max(2.0, speed / 24); goAt = stopAt + 3.6; coolant = max(coolant, 82.0) }

@@ -62,8 +62,9 @@ fun TripsPage(model: AppModel) = Page("Trajets") {
         Note("Vert : gaz. Bleu : freinage électrique. Rouge : disques. 100 % de frein correspond au maximum que le capteur sait mesurer.")
         val limit = model.padThreshold
         Note(
-            if (limit != null) "Sur tes derniers freinages, les plaquettes prennent le relais vers ${limit.fmt()} % d'appui. Ce seuil bouge avec la vitesse et la charge de la batterie."
-            else "Le seuil où les plaquettes prennent le relais s'affichera après trois freinages mesurés.",
+            if (limit == null) "En roulant, un trait blanc sur la barre de frein montre où les disques prennent le relais."
+            else if (limit < 1) "Sous 8 km/h, seuls les disques freinent."
+            else "À cette vitesse, le freinage est tout électrique jusqu'à ${limit.fmt()} % d'appui. Au-delà, les disques complètent.",
         )
         StatRow("Freinage sans user les plaquettes" to "${t.electricBraking.fmt()} %")
     }
