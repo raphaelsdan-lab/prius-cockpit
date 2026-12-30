@@ -40,9 +40,13 @@ class LiveReader(private val link: ElmLink, private val clock: () -> Long, priva
         )
     }
 
+    /** Pendant un départ chronométré : ne lit que la conduite, pour chronométrer plus finement. */
+    var turbo = false
+
     /** Un tour de lecture : la conduite, puis la demande la plus en retard. */
     suspend fun cycle(): VehicleState {
         standard(fast)
+        if (turbo) return snapshot()
         val now = clock()
         tasks.filter { it.next <= now }.minByOrNull { it.next }?.let { t ->
             val ok = t.run()

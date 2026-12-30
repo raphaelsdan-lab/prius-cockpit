@@ -1,6 +1,17 @@
 package fr.priuscockpit.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,15 +29,20 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.key
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.priuscockpit.AppModel
@@ -36,11 +52,17 @@ import fr.priuscockpit.ScreenLock
 import fr.priuscockpit.SubPage
 import fr.priuscockpit.core.CockpitRenderer
 import fr.priuscockpit.core.RangeStat
+import fr.priuscockpit.core.TripLog
 
 private val tabs = listOf(
     "Compteur" to R.drawable.ic_gauge, "Trajets" to R.drawable.ic_trip, "Moteur" to R.drawable.ic_fuel,
     "Batterie" to R.drawable.ic_battery, "Plus" to R.drawable.ic_more,
 )
+
+/** Écran affiché. [order] sert au sens du glissement. */
+private data class Place(val tab: Int, val sub: SubPage?, val trip: TripLog?) {
+    val order get() = tab * 2 + if (sub != null || trip != null) 1 else 0
+}
 
 @Composable
 fun PortraitApp(model: AppModel) {
@@ -50,36 +72,49 @@ fun PortraitApp(model: AppModel) {
         if (model.openTrip != null) model.openTrip = null else if (model.sub != null) model.sub = null else model.tab = 0
     }
     Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
-        model.alert?.let {
+        // Garde le dernier texte pendant que le bandeau se referme.
+        var shown by remember { mutableStateOf("") }
+        model.alert?.let { shown = it }
+        AnimatedVisibility(model.alert != null, enter = expandVertically(motion()) + fadeIn(motion()), exit = shrinkVertically(motion()) + fadeOut(motion())) {
             Text(
-                it, Modifier.fillMaxWidth().background(p.alarmC).padding(12.dp),
+                shown, Modifier.fillMaxWidth().background(p.alarmC).padding(12.dp),
                 color = Color.Black, fontFamily = Saira, fontWeight = FontWeight.Bold, fontSize = 18.sp, textAlign = TextAlign.Center,
             )
         }
         Box(Modifier.weight(1f)) {
-            val trip = model.openTrip
-            // La clé remet la page en haut quand on change d'écran.
-            key(model.tab, model.sub, trip?.startMs) {
-                when (model.tab) {
-                    0 -> DashboardPage(model)
-                    1 -> if (trip != null) TripDetail(model, trip) else TripsPage(model)
-                    2 -> EnginePage(model)
-                    3 -> BatteryPage(model)
-                    else -> MorePage(model)
+            val slide = motion<IntOffset>(240); val fade = motion<Float>(200)
+            AnimatedContent(
+                Place(model.tab, model.sub, model.openTrip), label = "page", contentKey = { Triple(it.tab, it.sub, it.trip?.startMs) },
+                transitionSpec = {
+                    // On glisse vers la droite en avançant, vers la gauche en revenant.
+                    val dir = if (targetState.order >= initialState.order) 1 else -1
+                    (slideInHorizontally(slide) { dir * it / 5 } + fadeIn(fade)) togetherWith (slideOutHorizontally(slide) { -dir * it / 5 } + fadeOut(fade))
+                },
+            ) { place ->
+                Box(Modifier.fillMaxSize()) {
+                    when (place.tab) {
+                        0 -> DashboardPage(model)
+                        1 -> if (place.trip != null) TripDetail(model, place.trip) else TripsPage(model)
+                        2 -> EnginePage(model)
+                        3 -> BatteryPage(model)
+                        else -> MorePage(model, place.sub)
+                    }
                 }
             }
         }
         Row(Modifier.fillMaxWidth().background(Panel)) {
             tabs.forEachIndexed { i, (name, icon) ->
                 val on = model.tab == i
+                val tint by animateColorAsState(if (on) p.chargeC else p.dimC, motion(), label = "onglet")
+                val line by animateFloatAsState(if (on) 1f else 0f, motion(), label = "trait")
                 Column(
                     Modifier.weight(1f).selectable(selected = on, role = Role.Tab) {
                         model.sub = null; model.openTrip = null; model.tab = i
                     }.heightIn(min = 64.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Box(Modifier.fillMaxWidth().height(3.dp).background(if (on) p.chargeC else Color.Transparent))
-                    Icon(painterResource(icon), null, Modifier.size(26.dp), tint = if (on) p.chargeC else p.dimC)
+                    Box(Modifier.fillMaxWidth().height(3.dp).graphicsLayer { scaleX = line }.background(if (on) p.chargeC else Color.Transparent))
+                    Icon(painterResource(icon), null, Modifier.size(26.dp), tint = tint)
                     Text(name, color = if (on) p.inkC else p.dimC, fontFamily = Saira, fontWeight = FontWeight.Bold, fontSize = with(LocalDensity.current) { 14.dp.toSp() }, maxLines = 1)
                 }
             }
@@ -105,7 +140,7 @@ private fun DashboardPage(model: AppModel) = Page("Prius Cockpit") {
             LinkState.LIVE -> "${model.stats.latencyMs} ms, ${model.stats.perSecond.fmt()} lectures par seconde"
             else -> model.linkMessage
         },
-        { model.tab = 4; model.sub = SubPage.CONNECTION }, leading = { Dot(linkColor(model.linkState)) },
+        { model.tab = 4; model.sub = SubPage.CONNECTION }, leading = { Dot(linkColor(model.linkState), model.linkState == LinkState.CONNECTING) },
     )
     Gauge(model, full = false, modifier = Modifier.fillMaxWidth().aspectRatio(1.18f))
     BigButton("Ouvrir le compteur plein écran", Modifier.fillMaxWidth(), primary = true) { model.chooseLock(ScreenLock.LANDSCAPE) }

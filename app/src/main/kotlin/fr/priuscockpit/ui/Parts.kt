@@ -1,10 +1,21 @@
 package fr.priuscockpit.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +36,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +48,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -122,25 +138,43 @@ fun Meter(label: String, value: Double?, unit: String, lo: Double, hi: Double, c
 
 @Composable
 fun Bar(fraction: Float, color: Color, modifier: Modifier = Modifier, track: Color = LocalPalette.current.lineC) {
+    val f by animateFloatAsState(fraction.coerceIn(0f, 1f), motion(450), label = "barre")
+    val c by animateColorAsState(color, motion(450), label = "couleur")
     Canvas(modifier.fillMaxWidth().height(6.dp)) {
         val r = CornerRadius(size.height / 2)
         drawRoundRect(track, cornerRadius = r)
-        if (fraction > 0.01f) drawRoundRect(color, size = Size(size.width * fraction.coerceAtMost(1f), size.height), cornerRadius = r)
+        if (f > 0.01f) drawRoundRect(c, size = Size(size.width * f, size.height), cornerRadius = r)
     }
 }
 
+/** Pastille d'état. Elle respire tant que [busy] est vrai. */
 @Composable
-fun Dot(color: Color) = Box(Modifier.size(12.dp).background(color, CircleShape))
+fun Dot(color: Color, busy: Boolean = false) {
+    val c by animateColorAsState(color, motion(), label = "pastille")
+    if (busy && LocalAnimate.current) {
+        val a by rememberInfiniteTransition(label = "attente").animateFloat(0.25f, 1f, infiniteRepeatable(tween(650), RepeatMode.Reverse), label = "attente")
+        Box(Modifier.size(12.dp).graphicsLayer { alpha = a }.background(c, CircleShape))
+    } else Box(Modifier.size(12.dp).background(c, CircleShape))
+}
+
+/** Léger enfoncement au toucher, commun à tout ce qui se touche. */
+@Composable
+private fun Modifier.press(source: MutableInteractionSource): Modifier {
+    val down by source.collectIsPressedAsState()
+    val s by animateFloatAsState(if (down) 0.97f else 1f, motion(110), label = "appui")
+    return graphicsLayer { scaleX = s; scaleY = s }
+}
 
 @Composable
 fun BigButton(
     text: String, modifier: Modifier = Modifier, enabled: Boolean = true, primary: Boolean = false, danger: Boolean = false, onClick: () -> Unit,
 ) {
     val p = LocalPalette.current
+    val source = remember { MutableInteractionSource() }
     val fill = if (!enabled) p.lineC else if (danger) p.alarmC else if (primary) p.chargeC else p.lineC
     Box(
-        modifier.clip(Shapes.small).background(fill)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+        modifier.press(source).clip(Shapes.small).background(fill)
+            .clickable(source, LocalIndication.current, enabled = enabled, role = Role.Button, onClick = onClick)
             .heightIn(min = 52.dp).padding(horizontal = 18.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -156,8 +190,9 @@ fun Choice(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     val p = LocalPalette.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         options.forEachIndexed { i, label ->
+            val fill by animateColorAsState(if (i == selected) p.chargeC else p.lineC, motion(180), label = "choix")
             Box(
-                Modifier.weight(1f).clip(Shapes.small).background(if (i == selected) p.chargeC else p.lineC)
+                Modifier.weight(1f).clip(Shapes.small).background(fill)
                     .selectable(selected = i == selected, role = Role.RadioButton) { onSelect(i) }.heightIn(min = 50.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -186,8 +221,9 @@ fun Toggle(label: String, hint: String, value: Boolean, onChange: (Boolean) -> U
 @Composable
 fun OpenRow(title: String, subtitle: String, onClick: () -> Unit, leading: (@Composable () -> Unit)? = null, trailing: String? = null) {
     val p = LocalPalette.current
+    val source = remember { MutableInteractionSource() }
     Row(
-        Modifier.fillMaxWidth().clip(Shapes.large).background(Panel).clickable(role = Role.Button, onClick = onClick).heightIn(min = 72.dp).padding(16.dp),
+        Modifier.fillMaxWidth().press(source).clip(Shapes.large).background(Panel).clickable(source, LocalIndication.current, role = Role.Button, onClick = onClick).heightIn(min = 72.dp).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         leading?.invoke()
@@ -214,6 +250,10 @@ fun Chart(
     val p = LocalPalette.current
     val measurer = rememberTextMeasurer()
     val style = TextStyle(color = p.dimC, fontSize = 12.sp, fontFamily = Saira)
+    // La courbe se trace de gauche à droite à l'ouverture de la page.
+    val animate = LocalAnimate.current
+    val reveal = remember { Animatable(if (animate) 0f else 1f) }
+    LaunchedEffect(Unit) { reveal.animateTo(1f, tween(700)) }
     var m = Modifier.fillMaxWidth().height(height.dp).semantics { contentDescription = label }
     if (onCursor != null) m = m
         .pointerInput(Unit) { detectTapGestures { onCursor(((it.x - 30.dp.toPx()) / (size.width - 30.dp.toPx())).coerceIn(0f, 1f)) } }
@@ -234,7 +274,7 @@ fun Chart(
             if (v == null) open = false
             else if (open) path.lineTo(x(i), y(v)) else { path.moveTo(x(i), y(v)); open = true }
         }
-        drawPath(path, color, style = Stroke(2.5.dp.toPx()))
+        clipRect(right = left + plot * reveal.value + 4.dp.toPx() * reveal.value) { drawPath(path, color, style = Stroke(2.5.dp.toPx())) }
         if (cursor != null && values.isNotEmpty()) {
             val i = (cursor * (values.size - 1)).roundToInt()
             drawLine(p.inkC.copy(alpha = 0.6f), Offset(x(i), 0f), Offset(x(i), size.height), 1.5.dp.toPx())

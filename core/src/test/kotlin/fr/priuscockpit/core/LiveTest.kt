@@ -144,6 +144,32 @@ class LiveTest {
         listOf(70.0, 90.0, 100.0, 80.0, 90.0, 110.0, 130.0).forEachIndexed { i, v -> a.add(i * 1000L, v) }
         assertEquals(2.5, a.last!!, 0.01)
     }
+    @Test fun launchControlFullRun() {
+        val sim = PriusSimulator(); val l = LaunchTracker(); val phases = mutableListOf(l.phase); var result: LaunchResult? = null
+        for (i in 0..300) assertEquals(LaunchPhase.IDLE, l.update(sim.step(0.1, i * 100L), sim.g.total))
+        sim.startLaunch()
+        for (i in 301..600) {
+            val p = l.update(sim.step(0.1, i * 100L), sim.g.total)
+            if (p != phases.last()) phases += p
+            l.result?.let { result = it }
+        }
+        assertEquals(listOf(LaunchPhase.IDLE, LaunchPhase.ARMED, LaunchPhase.RUNNING, LaunchPhase.DONE, LaunchPhase.IDLE), phases)
+        assertEquals(10.9, result!!.to100!!, 0.2); assertEquals(3.2, result!!.to50!!, 0.2)
+        assertTrue(result!!.holdRpm in 2300..2600)
+    }
+    private fun launch(vararg steps: Triple<Int, Double, Double>): LaunchTracker {
+        val l = LaunchTracker(); var t = 0L
+        for ((n, rpm, v) in steps) repeat(n) { l.update(VehicleState(t, rpm = rpm, speed = v), 0.1); t += 100 }
+        return l
+    }
+    @Test fun launchIgnoresNormalIdle() = assertEquals(LaunchPhase.IDLE, launch(Triple(100, 1350.0, 0.0)).phase)
+    @Test fun launchIgnoresNormalStart() = assertEquals(LaunchPhase.IDLE, launch(Triple(5, 0.0, 0.0), Triple(5, 1500.0, 10.0), Triple(9, 3500.0, 30.0)).phase)
+    @Test fun launchCancelledWhenPedalReleased() = assertEquals(LaunchPhase.IDLE, launch(Triple(20, 2500.0, 0.0), Triple(20, 1000.0, 0.0)).phase)
+    @Test fun launchSurvivesRpmDip() = assertEquals(LaunchPhase.RUNNING, launch(Triple(20, 2500.0, 0.0), Triple(5, 1200.0, 0.0), Triple(3, 3000.0, 12.0)).phase)
+    @Test fun launchStopsIfDataIsLost() {
+        val l = launch(Triple(20, 2500.0, 0.0)); assertEquals(LaunchPhase.ARMED, l.phase)
+        l.update(VehicleState(3_000), 0.0); assertEquals(LaunchPhase.IDLE, l.phase)
+    }
     @Test fun tripRoundTrip() {
         val sim = PriusSimulator(); val rec = TripRecorder(); val rows = mutableListOf<List<Double?>>()
         for (i in 0..600) { val s = sim.step(0.1, i * 100L); rec.add(s); if (i % 10 == 0) rows += listOf(i / 10.0) + Track.entries.map { it.read(s) } }

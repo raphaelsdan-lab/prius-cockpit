@@ -27,6 +27,9 @@ import fr.priuscockpit.core.Fill
 import fr.priuscockpit.core.FuelTrimMonitor
 import fr.priuscockpit.core.GForceEstimator
 import fr.priuscockpit.core.GVector
+import fr.priuscockpit.core.LaunchPhase
+import fr.priuscockpit.core.LaunchResult
+import fr.priuscockpit.core.LaunchTracker
 import fr.priuscockpit.core.LinkLostException
 import fr.priuscockpit.core.LinkStats
 import fr.priuscockpit.core.LiveReader
@@ -108,6 +111,7 @@ class AppModel(private val app: Application) : SensorEventListener {
     var lock by mutableStateOf(ScreenLock.entries[prefs.getInt("lock", 0).coerceIn(0, 2)]); private set
     var night by mutableStateOf(prefs.getBoolean("night", false)); private set
     var hud by mutableStateOf(false)
+    var animations by mutableStateOf(prefs.getBoolean("animations", true)); private set
     var voice by mutableStateOf(prefs.getBoolean("voice", true)); private set
     var movingAbove by mutableIntStateOf(prefs.getInt("movingAbove", 2)); private set
     var e85Share by mutableIntStateOf(prefs.getInt("e85Share", 70)); private set
@@ -134,6 +138,7 @@ class AppModel(private val app: Application) : SensorEventListener {
     // Valeurs dérivées
     private val zones = ZoneTracker()
     private val gate = AlertGate()
+    private val launch = LaunchTracker(prefs.getInt("launchRpm", 1800).toDouble())
     private var fuel = FuelTrimMonitor()
     private val consumption = Smoother(1.0)
     var zone by mutableStateOf(DriveZone.READY); private set
@@ -141,6 +146,17 @@ class AppModel(private val app: Application) : SensorEventListener {
     var litresPer100 by mutableStateOf<Double?>(null); private set
     var missing by mutableStateOf(listOf<String>()); private set
     var alert by mutableStateOf<String?>(null); private set
+
+    // Launch control
+    var launchPhase by mutableStateOf(LaunchPhase.IDLE); private set
+    var launchHeld = 0.0; private set
+    var launchElapsed = 0.0; private set
+    var launchResult by mutableStateOf<LaunchResult?>(null); private set
+    var lastLaunch by mutableStateOf<LaunchResult?>(null); private set
+    var launchRpm by mutableIntStateOf(prefs.getInt("launchRpm", 1800)); private set
+    /** Meilleurs temps réels, en secondes. La démo n'y touche pas. */
+    var best50 by mutableStateOf(prefs.getFloat("best50", 0f).takeIf { it > 0 }); private set
+    var best100 by mutableStateOf(prefs.getFloat("best100", 0f).takeIf { it > 0 }); private set
 
     // Trajet
     var session by mutableStateOf(Session(movingAbove.toDouble(), true)); private set
@@ -288,6 +304,7 @@ class AppModel(private val app: Application) : SensorEventListener {
                         if (session.lastMs > 0 && s.timeMs - session.lastMs > TRIP_END_MS) { saveSession(minKm = 0.1); newSession() }
                         publish(s, if (last == 0L) 0.1 else (s.timeMs - last) / 1000.0)
                         last = s.timeMs
+                        r.turbo = launchPhase == LaunchPhase.ARMED || launchPhase == LaunchPhase.RUNNING
                         stats = l.stats
                     } catch (e: CarSilentException) {
                         setLink(LinkState.WAITING_CAR, "${e.error.message}.")
@@ -326,6 +343,7 @@ class AppModel(private val app: Application) : SensorEventListener {
         zone = zones.update(s)
         demandKw = zones.totalKw.toFloat()
         litresPer100 = FuelTrimMonitor.litresPer100(s.maf, s.rpm, s.speed, e85Share / 100.0)?.let { consumption.step(it, dt) }
+        trackLaunch(s)
         fuel.add(s)
         val newSecond = session.add(s)
         if (newSecond) {
@@ -336,6 +354,26 @@ class AppModel(private val app: Application) : SensorEventListener {
             if (live && ++tick % 30 == 0) saveSession(minKm = 0.1)
         }
     }
+
+    private fun trackLaunch(s: VehicleState) {
+        val p = launch.update(s, g?.total ?: 0.0)
+        launchHeld = launch.held; launchElapsed = launch.elapsed
+        if (p == launchPhase) return
+        launchPhase = p
+        launchResult = launch.result
+        val r = launch.result ?: return
+        lastLaunch = r
+        if (!live) return
+        val e = prefs.edit()
+        r.to50?.toFloat()?.let { if (it < (best50 ?: Float.MAX_VALUE)) { best50 = it; e.putFloat("best50", it) } }
+        r.to100?.toFloat()?.let { if (it < (best100 ?: Float.MAX_VALUE)) { best100 = it; e.putFloat("best100", it) } }
+        e.apply()
+    }
+
+    /** Montre un départ simulé sur le compteur plein écran. */
+    fun demoLaunch() { if (!live) { sim.startLaunch(); chooseLock(ScreenLock.LANDSCAPE) } }
+    fun chooseLaunchRpm(v: Int) { launchRpm = v; launch.minRpm = v.toDouble(); prefs.edit().putInt("launchRpm", v).apply() }
+    fun chooseAnimations(v: Boolean) { animations = v; prefs.edit().putBoolean("animations", v).apply() }
 
     private fun keep(list: MutableList<Double?>, v: Double?) { list += v; if (list.size > 180) list.removeAt(0) }
 

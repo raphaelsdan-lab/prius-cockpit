@@ -49,16 +49,16 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
-fun MorePage(model: AppModel) {
-    when (model.sub) {
+fun MorePage(model: AppModel, sub: SubPage?) {
+    when (sub) {
         SubPage.CONNECTION -> ConnectionPage(model)
-        SubPage.DIAGNOSTIC -> if (model.driving) ParkedOnly(model) else DiagnosticPage(model)
-        SubPage.TERMINAL -> if (model.driving) ParkedOnly(model) else TerminalPage(model)
+        SubPage.DIAGNOSTIC -> if (model.driving) ParkedOnly(model, sub) else DiagnosticPage(model)
+        SubPage.TERMINAL -> if (model.driving) ParkedOnly(model, sub) else TerminalPage(model)
         SubPage.FILLS -> FillsPage(model)
         SubPage.SETTINGS -> SettingsPage(model)
         null -> Page("Plus") {
             fun open(s: SubPage): () -> Unit = { model.sub = s }
-            OpenRow("Connexion", model.linkState.label, open(SubPage.CONNECTION), leading = { Dot(linkColor(model.linkState)) })
+            OpenRow("Connexion", model.linkState.label, open(SubPage.CONNECTION), leading = { Dot(linkColor(model.linkState), model.linkState == LinkState.CONNECTING) })
             OpenRow("Diagnostic", "Lire les codes défaut, expliqués en français", open(SubPage.DIAGNOSTIC))
             OpenRow("Journal des pleins", if (model.fills.isEmpty()) "Suivre la conso et le coût réels" else "${model.fills.size} plein(s) enregistré(s)", open(SubPage.FILLS))
             OpenRow("Terminal", "Relevé complet en un bouton, commandes de lecture", open(SubPage.TERMINAL))
@@ -69,7 +69,7 @@ fun MorePage(model: AppModel) {
 }
 
 @Composable
-private fun ParkedOnly(model: AppModel) = Page(model.sub?.title.orEmpty(), onBack = { model.sub = null }) {
+private fun ParkedOnly(model: AppModel, sub: SubPage) = Page(sub.title, onBack = { model.sub = null }) {
     Card { Big("Disponible à l'arrêt", size = 20); Note("Cet écran demande de l'attention. Il se débloque quand la voiture est arrêtée.") }
 }
 
@@ -101,7 +101,7 @@ private fun ConnectionPage(model: AppModel) = Page("Connexion", onBack = { model
 
     Card {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Dot(linkColor(model.linkState)); Big(model.linkState.label, size = 20)
+            Dot(linkColor(model.linkState), model.linkState == LinkState.CONNECTING); Big(model.linkState.label, size = 20)
         }
         if (model.linkMessage.isNotEmpty()) Note(model.linkMessage)
         if (model.linkState == LinkState.LIVE) {
@@ -246,6 +246,7 @@ private fun SettingsPage(model: AppModel) = Page("Réglages", onBack = { model.s
         Note("Orientation de l'écran")
         Choice(ScreenLock.entries.map { it.label }, model.lock.ordinal) { model.chooseLock(ScreenLock.entries[it]) }
         Toggle("Mode nuit", "Couleurs moins lumineuses", model.night, model::chooseNight)
+        Toggle("Animations", "Allumage du compteur, reflets, transitions entre les pages", model.animations, model::chooseAnimations)
         Toggle("HUD miroir", "Inverse le compteur pour le refléter dans le pare-brise", model.hud) { model.hud = it }
     }
     Card("Capteur de G") {
@@ -255,6 +256,11 @@ private fun SettingsPage(model: AppModel) = Page("Réglages", onBack = { model.s
             BigButton("Recalibrer, voiture arrêtée", Modifier.fillMaxWidth()) { model.calibrateG() }
             Note("Téléphone sur son support, écran vers toi. À refaire si tu bouges le support.")
         }
+    }
+    Card("Launch control") {
+        Note("Régime à partir duquel il se déclenche, voiture arrêtée")
+        Choice(listOf("1500", "1800", "2200"), listOf(1500, 1800, 2200).indexOf(model.launchRpm)) { model.chooseLaunchRpm(listOf(1500, 1800, 2200)[it]) }
+        Note("Monte le seuil s'il s'affiche au feu rouge, baisse-le s'il ne se déclenche pas.")
     }
     Card("Alertes") {
         Toggle("Annonces vocales", "Surchauffe, 12 V faible, correction E85", model.voice, model::chooseVoice)

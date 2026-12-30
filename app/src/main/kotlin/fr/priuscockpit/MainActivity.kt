@@ -3,6 +3,7 @@ package fr.priuscockpit
 import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.os.Bundle
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -34,9 +35,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
             LaunchedEffect(landscape) { immersive(landscape) }
-            CockpitTheme(model.night) { if (landscape) CockpitScreen(model) else PortraitApp(model) }
+            CockpitTheme(model.night, model.animations && systemAnimations()) { if (landscape) CockpitScreen(model) else PortraitApp(model) }
         }
     }
+
+    /** Respecte le réglage Android « Supprimer les animations ». */
+    private fun systemAnimations() = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
 
     override fun onStart() { super.onStart(); model.onForeground() }
     override fun onStop() { model.onBackground(); super.onStop() }

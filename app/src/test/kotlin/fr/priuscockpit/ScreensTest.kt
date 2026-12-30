@@ -27,6 +27,7 @@ class ScreensTest {
     private fun shoot(name: String, qualifiers: String, prepare: (AppModel) -> Unit) {
         RuntimeEnvironment.setQualifiers(qualifiers)
         val model = (RuntimeEnvironment.getApplication() as PriusApp).model
+        model.chooseAnimations(false)
         repeat(1700) { model.demoTick() }
         prepare(model)
         val c = Robolectric.buildActivity(MainActivity::class.java).setup()
@@ -55,6 +56,9 @@ class ScreensTest {
         it.tab = 4; it.sub = SubPage.DIAGNOSTIC
         it.diagnostic = DiagnosticResult(listOf("P0171", "P3000"), listOf("P0420"), null, Readiness(true, 2, listOf("Catalyseur", "Sondes à oxygène"), listOf("Vapeurs d'essence")))
     }
+    @Test fun cockpitLaunch() = shoot("paysage-launch", "w915dp-h412dp-land-xhdpi") { it.demoLaunch(); repeat(50) { _ -> it.demoTick() } }
+    @Test fun withAnimations() = shoot("avec-animations", "w412dp-h915dp-port-xhdpi") { it.chooseAnimations(true); it.tab = 3 }
+    @Test fun cockpitWithAnimations() = shoot("paysage-anime", "w915dp-h412dp-land-xhdpi") { it.chooseAnimations(true); it.demoLaunch(); repeat(70) { _ -> it.demoTick() } }
     @Test fun cockpitAlert() = shoot("paysage-alerte-nuit", "w915dp-h412dp-land-xhdpi") { it.chooseNight(true); it.chooseOverheat(true); repeat(420) { _ -> it.demoTick() } }
     @Test fun terminal() = shoot("5-terminal", "w412dp-h915dp-port-xhdpi") { it.tab = 4; it.sub = SubPage.TERMINAL }
     @Test fun settings() = shoot("5-reglages", tall) { it.tab = 4; it.sub = SubPage.SETTINGS }

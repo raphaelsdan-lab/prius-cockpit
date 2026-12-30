@@ -49,6 +49,14 @@ fun TripsPage(model: AppModel) = Page("Trajets") {
         StatRow("Récupéré au freinage" to "${(t.recoveredKwh * 1000).fmt()} Wh", "Démarrages moteur" to "${t.engineStarts}")
         Note("La part électrique est la distance parcourue moteur thermique éteint.")
     }
+    Card("Launch control") {
+        val last = model.lastLaunch
+        if (last != null) StatRow("0 à 50" to (last.to50?.let { "${it.fmt(1)} s" } ?: "--"), "0 à 100" to (last.to100?.let { "${it.fmt(1)} s" } ?: "--"), "G max" to last.gMax.fmt(2))
+        if (model.best50 != null) Note("Tes meilleurs temps : 0 à 50 en ${model.best50?.toDouble().fmt(1)} s, 0 à 100 en ${model.best100?.toDouble().fmt(1)} s.")
+        Note("À l'arrêt, frein appuyé à fond puis accélérateur : dès que le moteur monte en régime, le compteur passe en LAUNCH CONTROL. Au vert, lâche le frein.")
+        Note("Route fermée uniquement, moteur chaud, 5 secondes de maintien maximum et pas plusieurs fois de suite : la transmission et les freins chauffent.", LocalPalette.current.warnC)
+        if (!model.live) BigButton("Voir la démonstration", Modifier.fillMaxWidth(), primary = true) { model.demoLaunch() }
+    }
     Card("Chronos automatiques") {
         val s = model.session.sprints
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

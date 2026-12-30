@@ -1,5 +1,6 @@
 package fr.priuscockpit.core
 
+import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -24,17 +25,18 @@ class PriusSimulator {
 
     fun step(dt: Double, timeMs: Long): VehicleState {
         t += dt; sinceSwitch += dt
-        val v = profile(t % route.last().first)
+        val v = if (launch >= 0) launchSpeed(dt) else profile(t % route.last().first)
+        val holding = launch >= STOP + 0.4 && launch < GO
         val accel = (v - speed) / 3.6 / max(dt, 1e-3)
         speed = v
         val ms = v / 3.6
         g = GVector(accel / 9.81, if (v > 15) 0.22 * sin(t * 0.35) * min(1.0, 60 / v) else 0.0)
         val demand = (1400 * accel * ms + 0.5 * 1.2 * 0.58 * ms * ms * ms + 1400 * 9.81 * 0.010 * ms) / 1000 + 0.4
 
-        val want = demand > 11 || soc < 46 || v > 66 || (coolant < 45 && v > 5)
+        val want = launch >= STOP || demand > 11 || soc < 46 || v > 66 || (coolant < 45 && v > 5)
         if (want != engine && (sinceSwitch > 2.5 || want)) { engine = want; sinceSwitch = 0.0 }
         val enginePower = if (engine) (demand + (60 - soc).coerceIn(-4.0, 3.0)).coerceIn(2.0, 57.0) else 0.0
-        val targetRpm = if (engine) 1150 + enginePower * 62 else 0.0
+        val targetRpm = if (holding) 2500.0 else if (engine) 1150 + enginePower * 62 else 0.0
         rpm += (targetRpm - rpm) * min(1.0, dt * 3)
         if (!engine && rpm < 250) rpm = 0.0
 
@@ -59,6 +61,25 @@ class PriusSimulator {
             fanLevel = fan, maf = if (engine) 1.0 + enginePower else 0.0,
         )
     }
+
+    private var launch = -1.0
+
+    /** Rejoue un départ frein + accélérateur : arrêt, maintien vers 2 500 tr/min, puis pleine puissance. */
+    fun startLaunch() { launch = 0.0; launchFrom = speed; coolant = max(coolant, 82.0) }
+    private var launchFrom = 0.0
+
+    private fun launchSpeed(dt: Double): Double {
+        launch += dt
+        val v = when {
+            launch < STOP -> launchFrom * (1 - launch / STOP)
+            launch < GO -> 0.0
+            else -> 118 * (1 - exp(-(launch - GO) / 5.8))
+        }
+        if (v >= 108) { launch = -1.0; t = 160.0 } // on reprend la route à la même vitesse
+        return v
+    }
+
+    private companion object { const val STOP = 2.0; const val GO = 5.6 }
 
     private fun profile(x: Double): Double {
         val i = route.indexOfLast { it.first <= x }.coerceIn(0, route.size - 2)

@@ -6,6 +6,12 @@ import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import android.view.HapticFeedbackConstants
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +39,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
@@ -42,6 +50,9 @@ import fr.priuscockpit.ScreenLock
 import fr.priuscockpit.core.Align
 import fr.priuscockpit.core.CockpitFrame
 import fr.priuscockpit.core.CockpitRenderer
+import fr.priuscockpit.core.LaunchPhase
+import fr.priuscockpit.core.Motion
+import fr.priuscockpit.core.MotionClock
 import fr.priuscockpit.core.Smoother
 import fr.priuscockpit.core.Surface2D
 import kotlinx.coroutines.delay
@@ -117,9 +128,12 @@ fun Gauge(model: AppModel, full: Boolean, modifier: Modifier = Modifier) {
     val demand = remember { Smoother(0.2).apply { step(model.demandKw.toDouble(), 0.0) } }
     val format = remember { DateTimeFormatter.ofPattern("HH:mm") }
     var clock by remember { mutableStateOf(LocalTime.now().format(format)) }
+    val clockwork = remember { MotionClock() }
+    var motion by remember { mutableStateOf(Motion(still = true)) }
+    val animate = LocalAnimate.current
     var frame by remember { mutableLongStateOf(0L) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(renderer, animate) {
         var last = 0L
         while (true) withFrameNanos { now ->
             val dt = if (last == 0L) 0.0 else (now - last) / 1e9
@@ -129,6 +143,7 @@ fun Gauge(model: AppModel, full: Boolean, modifier: Modifier = Modifier) {
             speed.step(s.speed ?: 0.0, dt)
             power.step(s.hvPower ?: 0.0, dt)
             demand.step(model.demandKw.toDouble(), dt)
+            motion = clockwork.step(dt, renderer.zoneColor(model.zone), model.launchPhase, animate)
             frame = now
         }
     }
@@ -141,7 +156,8 @@ fun Gauge(model: AppModel, full: Boolean, modifier: Modifier = Modifier) {
         frame // relit l'horloge : force le dessin à chaque image
         val f = CockpitFrame(
             model.state, rpm.value.toFloat(), speed.value.toFloat(), power.value.toFloat(),
-            model.zone, demand.value.toFloat(), model.g, model.gPeak, model.litresPer100, clock, model.alert, badge = model.linkState.badge,
+            model.zone, demand.value.toFloat(), model.g, model.gPeak, model.litresPer100, clock, model.alert,
+            model.launchPhase, model.launchHeld, model.launchElapsed, model.launchResult, motion, model.linkState.badge,
         )
         drawIntoCanvas {
             surface.canvas = it.nativeCanvas
@@ -154,6 +170,12 @@ fun Gauge(model: AppModel, full: Boolean, modifier: Modifier = Modifier) {
 
 @Composable
 fun CockpitScreen(model: AppModel) {
+    // Petite vibration à l'armement, au « PRÊT » et au départ.
+    val view = LocalView.current
+    val ready by remember { derivedStateOf { model.launchPhase == LaunchPhase.ARMED && model.state.timeMs >= 0 && model.launchHeld >= CockpitRenderer.READY_AFTER } }
+    LaunchedEffect(model.launchPhase, ready) {
+        if (model.launchPhase == LaunchPhase.ARMED || model.launchPhase == LaunchPhase.RUNNING) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+    }
     var controls by remember { mutableStateOf(true) }
     LaunchedEffect(controls) { if (controls) { delay(4_000); controls = false } }
 
@@ -166,9 +188,12 @@ fun CockpitScreen(model: AppModel) {
             .padding(horizontal = side),
     ) {
         Gauge(model, full = true, modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = if (model.hud) -1f else 1f })
-        if (controls) {
+        AnimatedVisibility(
+            controls && model.launchPhase == LaunchPhase.IDLE, Modifier.align(Alignment.BottomCenter),
+            enter = fadeIn(motion()) + slideInVertically(motion()) { it / 2 }, exit = fadeOut(motion()) + slideOutVertically(motion()) { it / 2 },
+        ) {
             Row(
-                Modifier.align(Alignment.BottomCenter).padding(12.dp).background(Color(0xE60D1419), Shapes.large).padding(8.dp),
+                Modifier.padding(12.dp).background(Color(0xE60D1419), Shapes.large).padding(8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 BigButton("Menus") { model.chooseLock(ScreenLock.PORTRAIT) }
@@ -176,6 +201,7 @@ fun CockpitScreen(model: AppModel) {
                     model.chooseLock(if (model.lock == ScreenLock.LANDSCAPE) ScreenLock.AUTO else ScreenLock.LANDSCAPE)
                 }
                 BigButton(if (model.night) "Mode jour" else "Mode nuit") { model.chooseNight(!model.night) }
+                if (!model.live) BigButton("Launch") { model.demoLaunch() }
                 BigButton(if (model.hud) "Quitter le HUD" else "HUD") { model.hud = !model.hud }
             }
         }
