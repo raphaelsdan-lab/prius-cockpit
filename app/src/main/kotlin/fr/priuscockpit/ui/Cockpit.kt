@@ -55,6 +55,7 @@ import fr.priuscockpit.core.Motion
 import fr.priuscockpit.core.MotionClock
 import fr.priuscockpit.core.Smoother
 import fr.priuscockpit.core.Surface2D
+import fr.priuscockpit.core.VehicleState
 import kotlinx.coroutines.delay
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -128,6 +129,10 @@ fun Gauge(model: AppModel, full: Boolean, modifier: Modifier = Modifier) {
     val demand = remember { Smoother(0.2).apply { step(model.demandKw.toDouble(), 0.0) } }
     val format = remember { DateTimeFormatter.ofPattern("HH:mm") }
     var clock by remember { mutableStateOf(LocalTime.now().format(format)) }
+    val accel = remember { Smoother(0.07) }
+    val regen = remember { Smoother(0.09) }
+    val pads = remember { Smoother(0.09) }
+    val steer = remember { Smoother(0.12) }
     val clockwork = remember { MotionClock() }
     var motion by remember { mutableStateOf(Motion(still = true)) }
     val animate = LocalAnimate.current
@@ -143,6 +148,10 @@ fun Gauge(model: AppModel, full: Boolean, modifier: Modifier = Modifier) {
             speed.step(s.speed ?: 0.0, dt)
             power.step(s.hvPower ?: 0.0, dt)
             demand.step(model.demandKw.toDouble(), dt)
+            accel.step(s.accel ?: 0.0, dt)
+            regen.step(s.brakeRegen ?: 0.0, dt)
+            pads.step(s.brakePads ?: 0.0, dt)
+            steer.step(s.steering ?: 0.0, dt)
             motion = clockwork.step(dt, renderer.zoneColor(model.zone), model.launchPhase, animate)
             frame = now
         }
@@ -156,7 +165,9 @@ fun Gauge(model: AppModel, full: Boolean, modifier: Modifier = Modifier) {
         frame // relit l'horloge : force le dessin à chaque image
         val f = CockpitFrame(
             model.state, rpm.value.toFloat(), speed.value.toFloat(), power.value.toFloat(),
-            model.zone, demand.value.toFloat(), model.g, model.gPeak, model.litresPer100, clock, model.alert,
+            model.zone, demand.value.toFloat(), model.g, model.gPeak, 
+            model.state.accel?.let { accel.value.toFloat() }, model.state.brakeRegen?.let { (regen.value / VehicleState.BRAKE_FULL * 100).toFloat() },
+            (pads.value / VehicleState.BRAKE_FULL * 100).toFloat(), model.padThreshold, model.state.steering?.let { steer.value.toFloat() }, clock, model.alert,
             model.launchPhase, model.launchHeld, model.launchElapsed, model.launchResult, motion, model.linkState.badge,
         )
         drawIntoCanvas {

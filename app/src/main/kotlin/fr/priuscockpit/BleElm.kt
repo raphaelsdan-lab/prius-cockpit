@@ -19,6 +19,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.withTimeout
@@ -91,6 +92,21 @@ class BleElm(private val context: Context) : ElmTransport {
             withTimeoutOrNull(2_000) { written.receive() } ?: return null
         }
         return withTimeoutOrNull(timeoutMs) { replies.receive() }
+    }
+
+    override suspend fun listen(command: String, ms: Long): String? {
+        val g = gatt ?: throw LinkLostException("Adaptateur déconnecté")
+        val w = writer ?: throw LinkLostException("Adaptateur déconnecté")
+        while (replies.tryReceive().isSuccess) Unit
+        synchronized(buffer) { buffer.clear() }
+        written.tryReceive()
+        if (!write(g, w, "$command\r".toByteArray(Charsets.US_ASCII))) return null
+        withTimeoutOrNull(2_000) { written.receive() } ?: return null
+        delay(ms)
+        // N'importe quel caractère arrête l'écoute ; l'adaptateur rend alors la main avec « > ».
+        written.tryReceive()
+        write(g, w, "\r".toByteArray(Charsets.US_ASCII))
+        return withTimeoutOrNull(1_500) { replies.receive() }
     }
 
     fun close() {

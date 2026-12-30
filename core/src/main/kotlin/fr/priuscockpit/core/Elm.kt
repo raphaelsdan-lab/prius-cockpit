@@ -107,7 +107,7 @@ object CommandGuard {
     private val readModes = setOf("01", "02", "03", "06", "07", "09", "0A", "21")
     private val safeAt = listOf(
         "Z", "I", "D", "WS", "RV", "DP", "DPN", "E0", "E1", "L0", "L1", "S0", "S1", "H0", "H1",
-        "SP0", "SP6", "PC", "AL", "CRA", "CF", "CM", "MA", "ST", "AT0", "AT1", "AT2", "CAF0", "CAF1",
+        "SP0", "SP6", "PC", "AL", "AR", "CRA", "CF", "CM", "MA", "ST", "AT0", "AT1", "AT2", "CAF0", "CAF1",
     )
     private val allowedHeaders = setOf("7DF", "7E0", "7E2", "7E3")
 

@@ -24,6 +24,15 @@ data class VehicleState(
     val fanLevel: Int? = null,
     /** Débit d'air du moteur, en g/s. */
     val maf: Double? = null,
+    /** Pédale d'accélérateur, 0 à 100 %. */
+    val accel: Double? = null,
+    /** Couple de freinage électrique (récupération) et couple des plaquettes, en Nm côté moteur électrique. */
+    val brakeRegen: Double? = null,
+    val brakePads: Double? = null,
+    /** Angle du volant en degrés, positif vers la droite. */
+    val steering: Double? = null,
+    /** Températures : moteur électrique 1, 2, onduleur 1, 2. */
+    val driveTemps: List<Double> = emptyList(),
 ) {
     val mode: DriveMode
         get() = when {
@@ -32,8 +41,40 @@ data class VehicleState(
             (speed ?: 0.0) > 0 -> DriveMode.EV
             else -> DriveMode.STOP
         }
+    /** Force de freinage demandée, en % du maximum que le capteur de la voiture sait mesurer. */
+    val brakePercent: Double?
+        get() = if (brakeRegen == null || brakePads == null) null else ((brakeRegen + brakePads) / BRAKE_FULL * 100).coerceAtMost(100.0)
+    /** Vrai quand les plaquettes travaillent vraiment, au-delà du bruit du capteur (4 Nm par pas). */
+    val padsActive: Boolean get() = (brakePads ?: 0.0) >= 12
     val hvTempMax: Double? get() = hvTemps.maxOrNull()
     val blockDelta: Double? get() = if (blocks.size < 2) null else blocks.max() - blocks.min()
+
+    companion object { const val BRAKE_FULL = 512.0 }
+}
+
+/**
+ * Apprend à partir de quel appui les plaquettes prennent le relais du freinage électrique, d'après les mesures.
+ * Sous 20 km/h la Prius réduit d'elle-même la récupération : ces freinages sont ignorés.
+ */
+class BrakeBlend(initial: List<Double> = emptyList()) {
+    private val seen = ArrayDeque(initial)
+    private var regenOnly = false
+
+    val samples: List<Double> get() = seen.toList()
+    /** Médiane des derniers passages, ou null avant trois freinages observés. */
+    val threshold: Double? get() = if (seen.size < 3) null else seen.sorted().let { it[it.size / 2] }
+
+    /** Renvoie vrai quand un nouveau passage vient d'être mesuré. */
+    fun add(s: VehicleState): Boolean {
+        val pct = s.brakePercent
+        if (pct == null || (s.speed ?: 0.0) < 20 || (s.brakeRegen ?: 0.0) < 12) { regenOnly = false; return false }
+        if (!s.padsActive) { regenOnly = true; return false }
+        if (!regenOnly) return false
+        regenOnly = false
+        seen.addLast(pct)
+        if (seen.size > 25) seen.removeFirst()
+        return true
+    }
 }
 
 /** Zone de conduite affichée au conducteur, dans l'esprit des hybrides Toyota récentes. */
@@ -53,7 +94,7 @@ class ZoneTracker(private val enterKw: Double = 20.0, private val leaveKw: Doubl
         totalKw = engineKw + maxOf(s.hvPower ?: 0.0, 0.0)
         power = totalKw >= if (power) leaveKw else enterKw
         return when {
-            s.mode == DriveMode.REGEN -> DriveZone.CHARGE
+            s.mode == DriveMode.REGEN || (s.brakeRegen ?: 0.0) >= 12 && (s.speed ?: 0.0) > 3 -> DriveZone.CHARGE
             (s.speed ?: 0.0) <= 0.0 -> DriveZone.READY
             power -> DriveZone.POWER
             else -> DriveZone.ECO

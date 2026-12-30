@@ -24,6 +24,10 @@ enum class Track(val label: String, val unit: String, val read: (VehicleState) -
     LTFT("Correction lente", "%", { it.ltft }),
     STFT("Correction rapide", "%", { it.stft }),
     VOLTS("Circuit 12 V", "V", { it.volts12 }),
+    ACCEL("Accélérateur", "%", { it.accel }),
+    BRAKE_REGEN("Frein électrique", "Nm", { it.brakeRegen }),
+    BRAKE_PADS("Plaquettes", "Nm", { it.brakePads }),
+    STEERING("Volant", "°", { it.steering }),
 }
 
 /** Trajet enregistré. [startMs] sert d'identifiant. */

@@ -16,6 +16,7 @@ import fr.priuscockpit.AppModel
 import fr.priuscockpit.Store
 import fr.priuscockpit.core.Track
 import fr.priuscockpit.core.TripLog
+import fr.priuscockpit.core.VehicleState
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -48,6 +49,23 @@ fun TripsPage(model: AppModel) = Page("Trajets") {
         StatRow("Roulé en électrique" to "${t.evShare.fmt()} %", "Soit" to "${t.evKm.fmt(1)} km")
         StatRow("Récupéré au freinage" to "${(t.recoveredKwh * 1000).fmt()} Wh", "Démarrages moteur" to "${t.engineStarts}")
         Note("La part électrique est la distance parcourue moteur thermique éteint.")
+    }
+    Card("Pédales en direct") {
+        val x = model.telemetry.toList()
+        val s = model.state
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Stat("Gaz", "${s.accel.fmt()} %", Modifier.weight(1f), p.regenC)
+            Stat("Frein", "${s.brakePercent.fmt()} %", Modifier.weight(1f), if (s.padsActive) p.alarmC else p.chargeC)
+            Stat("Volant", "${s.steering?.let { kotlin.math.abs(it) }.fmt()}°", Modifier.weight(1f))
+        }
+        Chart(x.map { it.first }, 0.0, 100.0, listOf(0, 50, 100), p.regenC, "Pédales des dernières secondes", 140, extra = listOf(x.map { it.second } to p.chargeC, x.map { it.third } to p.alarmC))
+        Note("Vert : gaz. Bleu : freinage électrique. Rouge : disques. 100 % de frein correspond au maximum que le capteur sait mesurer.")
+        val limit = model.padThreshold
+        Note(
+            if (limit != null) "Sur tes derniers freinages, les plaquettes prennent le relais vers ${limit.fmt()} % d'appui. Ce seuil bouge avec la vitesse et la charge de la batterie."
+            else "Le seuil où les plaquettes prennent le relais s'affichera après trois freinages mesurés.",
+        )
+        StatRow("Freinage sans user les plaquettes" to "${t.electricBraking.fmt()} %")
     }
     Card("Launch control") {
         val last = model.lastLaunch
@@ -118,6 +136,12 @@ fun TripDetail(model: AppModel, t: TripLog) = Page(date(t.startMs, "d MMMM, HH:m
             Chart(v, lo, hi, listOf(lo.toInt(), ((lo + hi) / 2).toInt()), color, "Courbe ${track.label}", 96, cursor, { cursor = it }, if (track == Track.SPEED) ev else null)
             if (track == Track.SPEED) Note("Zones vertes : moteur thermique éteint.")
         }
+    }
+    val gas = t.column(Track.ACCEL)
+    if (gas.any { it != null }) Card("Pédales du trajet") {
+        fun pct(x: Track) = t.column(x).map { it?.let { n -> n / VehicleState.BRAKE_FULL * 100 } }
+        Chart(gas, 0.0, 100.0, listOf(0, 50, 100), p.regenC, "Pédales du trajet", 150, cursor, { cursor = it }, extra = listOf(pct(Track.BRAKE_REGEN) to p.chargeC, pct(Track.BRAKE_PADS) to p.alarmC))
+        Note("Vert : gaz. Bleu : freinage électrique. Rouge : disques. Une mesure par seconde.")
     }
     BigButton("Partager en CSV (Excel)", Modifier.fillMaxWidth(), primary = true) {
         Store.shareFile(context, "trajet-${date(t.startMs, "yyyy-MM-dd-HHmm")}.csv", t.toCsv(), "text/csv")

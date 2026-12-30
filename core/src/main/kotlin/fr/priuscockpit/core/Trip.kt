@@ -29,6 +29,8 @@ data class TripSummary(
     /** Énergie rendue à la batterie HT en freinant ou en ralentissant, et énergie qu'elle a fournie, en kWh. */
     val recoveredKwh: Double = 0.0,
     val suppliedKwh: Double = 0.0,
+    /** Part de l'énergie de freinage récupérée sans user les plaquettes, en %. */
+    val electricBraking: Double? = null,
 ) {
     val evShare: Double? get() = if (distanceKm < 0.01) null else evKm / distanceKm * 100
 }
@@ -43,6 +45,7 @@ class TripRecorder(private val movingAbove: Double = 2.0, private val maxGapMs: 
     private var moving = 0.0; private var stopped = 0.0; private var ev = 0.0; private var idle = 0.0; private var gap = 0.0
     private var movingDistance = 0.0
     private var starts = 0
+    private var regenWork = 0.0; private var padWork = 0.0
     private var recovered = 0.0; private var supplied = 0.0
     private var engineOn: Boolean? = null
     private var maxSpeed: Double? = null
@@ -79,6 +82,11 @@ class TripRecorder(private val movingAbove: Double = 2.0, private val maxGapMs: 
             if (s.mode == DriveMode.REGEN) recovered -= s.hvPower * dt / 3600
             else if (s.hvPower > 0) supplied += s.hvPower * dt / 3600
         }
+        if (s.timeMs - prev.timeMs <= maxGapMs && s.brakeRegen != null && s.brakePads != null) {
+            val turn = (s.speed ?: 0.0) * dt // proportionnel à la rotation des roues
+            regenWork += s.brakeRegen * turn
+            if (s.padsActive) padWork += s.brakePads * turn
+        }
         val v0 = prev.speed; val v1 = s.speed
         if (v0 == null || v1 == null || s.timeMs - prev.timeMs > maxGapMs) { gap += dt; return }
 
@@ -100,6 +108,7 @@ class TripRecorder(private val movingAbove: Double = 2.0, private val maxGapMs: 
             if (moving > 0) movingDistance / moving * 3600 else null,
             if (measured > 0) distance / measured * 3600 else null,
             maxSpeed, minSpeed, evDistance, ev, starts, idle, gap, recovered, supplied,
+            if (regenWork + padWork > 0) regenWork / (regenWork + padWork) * 100 else null,
         )
     }
 }

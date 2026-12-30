@@ -134,6 +134,19 @@ fun BatteryPage(model: AppModel) = Page("Batterie hybride") {
         Note("Trois dernières minutes. Au-delà de 40 °C, la batterie s'use plus vite.")
         if (s.hvTemps.isNotEmpty()) StatRow(*s.hvTemps.mapIndexed { i, t -> "Sonde ${i + 1}" to "${t.fmt(1)} °C" }.toTypedArray())
     }
+    Card("Moteurs électriques") {
+        if (s.driveTemps.size < 4) Note("En attente des températures.")
+        else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Meter("Moteur 1", s.driveTemps[0], "°C", 20.0, 150.0, heatColor(s.driveTemps[0], 110.0, 140.0), Modifier.weight(1f))
+                Meter("Moteur 2", s.driveTemps[1], "°C", 20.0, 150.0, heatColor(s.driveTemps[1], 110.0, 140.0), Modifier.weight(1f))
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Meter("Onduleur 1", s.driveTemps[2], "°C", 20.0, 110.0, heatColor(s.driveTemps[2], 80.0, 95.0), Modifier.weight(1f))
+                Meter("Onduleur 2", s.driveTemps[3], "°C", 20.0, 110.0, heatColor(s.driveTemps[3], 80.0, 95.0), Modifier.weight(1f))
+            }
+        }
+    }
     Card("Ventilateur") {
         StatRow("Vitesse actuelle" to "${s.fanLevel ?: "--"} sur 6")
         if (model.live) Note("La voiture le gère seule. Le pilotage manuel arrivera quand la commande aura été vérifiée sur ta Prius, à l'arrêt.")

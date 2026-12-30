@@ -47,6 +47,15 @@ class PriusSimulator {
         val hvTarget = (if (overheat) 56.0 else 35.0) - fan * 1.3
         hvTemp += (hvTarget - hvTemp) * dt / (if (overheat) 25 else 160)
 
+        // Freinage : l'électrique d'abord, dans ses limites de couple et de puissance, les plaquettes pour le reste
+        val mg2 = max(v * 35.7, 60.0)
+        val braking = if (accel < -0.25) (-demand).coerceAtLeast(0.0) * 9549 / mg2 else 0.0
+        val fade = ((v - 6) / 8).coerceIn(0.0, 1.0)
+        val regen = minOf(braking, 160.0, 19 * 9549 / mg2) * fade
+        val pads = if (holding) 300.0 else braking - regen
+        val pedal = if (launch >= STOP + 0.4) 100.0 else if (accel < -0.25) 0.0 else (max(0.0, demand) / 50 * 100).coerceAtMost(100.0)
+        val wheel = if (v > 15) Math.toDegrees(g.lat * 9.81 * 2.7 * 15 / (ms * ms)).coerceIn(-300.0, 300.0) else 0.0
+
         val volts = 15.6 + (soc - 58) * 0.012 - hv * 0.055
         val warm = coolant > 60
         return VehicleState(
@@ -59,6 +68,8 @@ class PriusSimulator {
             hvTemps = listOf(hvTemp - 0.8, hvTemp, hvTemp - 0.3),
             blocks = List(14) { i -> volts + 0.04 * sin(i * 2.1) - if (i == 9) 0.12 + max(0.0, hv) * 0.008 else 0.0 },
             fanLevel = fan, maf = if (engine) 1.0 + enginePower else 0.0,
+            accel = pedal, brakeRegen = regen, brakePads = pads, steering = wheel,
+            driveTemps = listOf(41 + speed / 8, 46 + speed / 6, 38 + speed / 10, 39 + speed / 9),
         )
     }
 

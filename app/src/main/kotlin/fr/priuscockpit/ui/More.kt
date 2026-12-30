@@ -124,6 +124,7 @@ private fun ConnectionPage(model: AppModel) = Page("Connexion", onBack = { model
     )
     Card {
         Toggle("Connexion automatique", "Se connecte au Vgate dès que tu ouvres l'app", model.autoConnect, model::chooseAutoConnect)
+        Toggle("Volant en direct", "Écoute l'angle du volant. Coupe-le si le compteur te semble trop lent", model.steeringOn, model::chooseSteering)
         Toggle("Inverser charge et décharge", "À activer si « CHARGE » s'affiche quand tu accélères", model.invertCurrent, model::chooseInvertCurrent)
     }
 }
@@ -177,7 +178,7 @@ private fun TerminalPage(model: AppModel) = Page("Terminal", onBack = { model.su
     var text by rememberSaveable { mutableStateOf("") }
     fun send() { model.send(text); text = "" }
     Card("Relevé complet") {
-        Note("Lit tout ce qu'il faut pour adapter l'app à ta Prius. Contact mis, à l'arrêt, une minute environ. Il ne lit pas le numéro de série de la voiture.")
+        Note("Lit tout ce qu'il faut pour adapter l'app à ta Prius. Voiture à l'arrêt, sur P, frein de parking serré, contact mis. Deux minutes environ : l'app te dira quand toucher aux pédales et au volant. Il ne lit pas le numéro de série de la voiture.")
         BigButton("Lancer le relevé", Modifier.fillMaxWidth(), primary = true, enabled = model.busy == null) { model.fullReport() }
         ToolStatus(model)
         if (model.terminal.isNotEmpty()) BigButton("Partager le texte", Modifier.fillMaxWidth()) { Store.shareText(context, model.terminal.joinToString("\n")) }

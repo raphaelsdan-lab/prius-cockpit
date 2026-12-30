@@ -246,6 +246,7 @@ fun OpenRow(title: String, subtitle: String, onClick: () -> Unit, leading: (@Com
 fun Chart(
     values: List<Double?>, lo: Double, hi: Double, lines: List<Int>, color: Color, label: String,
     height: Int = 130, cursor: Float? = null, onCursor: ((Float) -> Unit)? = null, shade: List<Boolean>? = null,
+    extra: List<Pair<List<Double?>, Color>> = emptyList(),
 ) {
     val p = LocalPalette.current
     val measurer = rememberTextMeasurer()
@@ -269,12 +270,17 @@ fun Chart(
             val t = measurer.measure("$v", style)
             drawText(t, topLeft = Offset(0f, (y(v.toDouble()) - t.size.height / 2).coerceIn(0f, size.height - t.size.height)))
         }
-        val path = Path(); var open = false
-        values.forEachIndexed { i, v ->
-            if (v == null) open = false
-            else if (open) path.lineTo(x(i), y(v)) else { path.moveTo(x(i), y(v)); open = true }
+        fun trace(list: List<Double?>) = Path().apply {
+            var open = false
+            list.forEachIndexed { i, v ->
+                if (v == null) open = false
+                else if (open) lineTo(x(i), y(v)) else { moveTo(x(i), y(v)); open = true }
+            }
         }
-        clipRect(right = left + plot * reveal.value + 4.dp.toPx() * reveal.value) { drawPath(path, color, style = Stroke(2.5.dp.toPx())) }
+        clipRect(right = left + plot * reveal.value + 4.dp.toPx() * reveal.value) {
+            for ((list, c) in extra) drawPath(trace(list), c, style = Stroke(2.5.dp.toPx()))
+            drawPath(trace(values), color, style = Stroke(2.5.dp.toPx()))
+        }
         if (cursor != null && values.isNotEmpty()) {
             val i = (cursor * (values.size - 1)).roundToInt()
             drawLine(p.inkC.copy(alpha = 0.6f), Offset(x(i), 0f), Offset(x(i), size.height), 1.5.dp.toPx())

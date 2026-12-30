@@ -36,7 +36,13 @@ data class CockpitFrame(
     val demandKw: Float = 0f,
     val g: GVector? = null,
     val gPeak: Double = 0.0,
-    val litresPer100: Double? = null,
+    /** Pédales lissées en % ; [brakeRegen] et [brakePads] s'empilent dans la barre de frein. */
+    val accel: Float? = null,
+    val brakeRegen: Float? = null,
+    val brakePads: Float = 0f,
+    /** Appui moyen où les plaquettes prennent le relais, appris sur la voiture. */
+    val padThreshold: Double? = null,
+    val steering: Float? = null,
     val clock: String? = null,
     val alert: String? = null,
     val launch: LaunchPhase = LaunchPhase.IDLE,
@@ -100,10 +106,11 @@ class CockpitRenderer(private val p: Palette) {
         readout(s, u, left, 243 * u, colW, "TEMP. BATTERIE", st.hvTempMax, "°C", 10.0, 55.0, heat(st.hvTempMax, 40.0, 45.0), ease(f.motion.boot))
         readout(s, u, left, 356 * u, colW, "CHARGE BATTERIE", st.soc, "%", 40.0, 80.0, if ((st.soc ?: 60.0) < 45) p.warn else p.charge, ease(f.motion.boot))
 
-        val gr = min(74 * u, colW / 2)
-        gMeter(s, u, f, right - gr, 142 * u, gr)
-        s.text("CONSO INSTANTANÉE", right, 310 * u, 15 * u, p.dim, Align.RIGHT)
-        s.text((f.litresPer100?.let { if (it >= 30) "30+" else "%.1f".format(java.util.Locale.FRANCE, it) } ?: "--") + " L/100", right, 356 * u, 42 * u, if (f.litresPer100 == null) p.dim else p.ink, Align.RIGHT, true)
+        val colR = min(colW, 176 * u); val mid = right - colR / 2
+        gMeter(s, u, f, mid, 112 * u, 60 * u)
+        pedal(s, u, right - colR, colR * 0.22f, "FREIN", f.brakeRegen, f.brakePads, f.padThreshold)
+        pedal(s, u, right - colR + colR * 0.32f, colR * 0.22f, "GAZ", f.accel, null, null)
+        wheel(s, u, right - colR * 0.19f, 306 * u, colR * 0.19f, f.steering)
         f.clock?.let { s.text(it, right, 34 * u, 24 * u, p.dim, Align.RIGHT, true) }
 
         val done = f.launchResult
@@ -269,7 +276,39 @@ class CockpitRenderer(private val p: Palette) {
             s.box(bx - 8 * u, by - 8 * u, 16 * u, 16 * u, 8 * u, c)
         }
         s.text(g?.let { "%.2f G".format(java.util.Locale.FRANCE, it.total) } ?: "Calibrage", x, y + r + 27 * u, 23 * u, if (g == null) p.dim else p.ink, Align.CENTER, true)
-        s.text("max %.2f".format(java.util.Locale.FRANCE, f.gPeak), x, y + r + 45 * u, 14 * u, p.dim)
+        s.text("max %.2f".format(java.util.Locale.FRANCE, f.gPeak), x, y + r + 44 * u, 14 * u, p.dim)
+    }
+
+    /** Barre verticale façon télémétrie de jeu de course. Pour le frein : bleu = électrique, rouge = plaquettes. */
+    private fun pedal(s: Surface2D, u: Float, x: Float, w: Float, label: String, value: Float?, pads: Float?, threshold: Double?) {
+        val top = 262 * u; val h = 108 * u; val bottom = top + h; val radius = 5 * u
+        s.box(x, top, w, h, radius, p.faint)
+        val total = (value ?: 0f) + (pads ?: 0f)
+        val full = (h * (total / 100f).coerceIn(0f, 1f))
+        val base = if (pads == null) p.regen else p.charge
+        if (full > 1f) s.box(x, bottom - full, w, full, min(radius, full / 2), if ((pads ?: 0f) > 0.5f) p.alarm else base)
+        val blue = h * ((value ?: 0f) / 100f).coerceIn(0f, 1f)
+        if ((pads ?: 0f) > 0.5f && blue > 1f) s.box(x, bottom - blue, w, blue, min(radius, blue / 2), base)
+        if (threshold != null) {
+            val y = bottom - h * (threshold / 100).coerceIn(0.0, 1.0).toFloat()
+            s.line(x - 4 * u, y, x + w + 4 * u, y, 2 * u, p.ink)
+        }
+        val padsOn = (pads ?: 0f) > 2.3f
+        s.text(if (value == null) "--" else "${total.roundToInt()}", x + w / 2, top - 7 * u, 22 * u, if (value == null) p.dim else p.ink, Align.CENTER, true)
+        val name = if (pads == null || total < 1f) label else if (padsOn) "DISQUES" else "ÉLEC."
+        s.text(name, x + w / 2, bottom + 17 * u, 13 * u, if (name == label) p.dim else if (padsOn) p.alarm else p.charge, Align.CENTER, name != label)
+    }
+
+    /** Petit volant qui tourne comme le vrai. */
+    private fun wheel(s: Surface2D, u: Float, x: Float, y: Float, r: Float, angle: Float?) {
+        val c = if (angle == null) p.faint else p.ink
+        s.arc(x, y, r, 0f, 360f, 5 * u, c)
+        val a = angle ?: 0f
+        for (spoke in floatArrayOf(0f, 180f, 90f)) ray(s, x, y, spoke + a, r * 0.25f, r * 0.95f, 5 * u, c)
+        s.arc(x, y, r * 0.18f, 0f, 360f, r * 0.2f, c)
+        s.arc(x, y, r, a - 98f, 16f, 6 * u, if (angle == null) p.faint else p.engine) // repère du haut
+        s.text(angle?.let { "${abs(it).roundToInt()}°" } ?: "--", x, y + r + 27 * u, 22 * u, if (angle == null) p.dim else p.ink, Align.CENTER, true)
+        s.text("VOLANT", x, 387 * u, 13 * u, p.dim)
     }
 
     private fun readout(s: Surface2D, u: Float, x: Float, y: Float, w: Float, label: String, value: Double?, unit: String, lo: Double, hi: Double, color: Int, boot: Float) {

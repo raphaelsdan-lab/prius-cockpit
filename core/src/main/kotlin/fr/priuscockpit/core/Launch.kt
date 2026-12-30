@@ -6,7 +6,7 @@ data class LaunchResult(val to50: Double?, val to100: Double?, val gMax: Double,
 
 /**
  * Reconnaît un départ « frein + accélérateur » : voiture à l'arrêt et moteur maintenu bien au-dessus du ralenti.
- * La pédale de frein n'est pas lisible en OBD2 standard, donc la détection se fait sur ce couple régime / vitesse.
+ * Si les deux pédales sont lisibles, elles suffisent. Sinon la détection se fait sur le régime et la vitesse.
  * L'app observe et chronomètre seulement : elle ne commande rien dans la voiture.
  */
 class LaunchTracker(var minRpm: Double = 1800.0) {
@@ -35,10 +35,11 @@ class LaunchTracker(var minRpm: Double = 1800.0) {
     fun update(s: VehicleState, g: Double): LaunchPhase {
         now = s.timeMs
         val v = s.speed; val rpm = s.rpm
+        val pedals = (s.accel ?: 0.0) >= 25 && (s.brakePercent ?: 0.0) >= 5
         if (v == null || rpm == null) { if (phase != LaunchPhase.DONE) go(LaunchPhase.IDLE); highSince = null; prevV = 0.0; prevMs = now; return phase }
         when (phase) {
             LaunchPhase.IDLE -> {
-                highSince = if (v == 0.0 && rpm >= minRpm) highSince ?: now else null
+                highSince = if (v == 0.0 && (rpm >= minRpm || pedals)) highSince ?: now else null
                 highSince?.let { if (now - it >= 300) { go(LaunchPhase.ARMED); holdRpm = rpm; lowSince = null } }
             }
             LaunchPhase.ARMED -> when {
@@ -47,7 +48,7 @@ class LaunchTracker(var minRpm: Double = 1800.0) {
                     go(LaunchPhase.RUNNING)
                     cross(v)
                 }
-                rpm < minRpm - 300 -> {
+                rpm < minRpm - 300 && !pedals -> {
                     // Le régime peut fléchir un instant au lâcher du frein : on attend avant d'annuler.
                     val low = lowSince ?: now.also { lowSince = it }
                     if (now - low > 1_200) go(LaunchPhase.IDLE)

@@ -6,6 +6,9 @@ import kotlinx.coroutines.sync.withLock
 /** Envoie une commande et renvoie la réponse brute jusqu'au « > ». Null si rien n'arrive à temps. */
 interface ElmTransport {
     suspend fun exchange(command: String, timeoutMs: Long): String?
+
+    /** Lance une écoute passive, la laisse durer [ms], l'arrête et renvoie tout ce qui a été reçu. */
+    suspend fun listen(command: String, ms: Long): String? = null
 }
 
 /** Le Bluetooth est coupé ou l'adaptateur ne répond plus. */
@@ -62,6 +65,21 @@ class ElmLink(private val io: ElmTransport, private val clock: () -> Long) {
         require(CommandGuard.isReadOnly(command) && CommandGuard.isReadOnly("ATSH$ecu")) { "Commande refusée : $command" }
         select(ecu)
         ElmParser.parse(raw(command, timeoutMs))
+    }
+
+    /**
+     * Écoute passive des messages que la voiture diffuse sous l'identifiant [id], sans rien envoyer sur son réseau.
+     * Renvoie les octets de chaque message reçu.
+     */
+    suspend fun listen(id: String, ms: Long): List<List<Int>> = mutex.withLock {
+        require(Regex("[0-9A-F]{3}").matches(id))
+        raw("ATCRA$id", 1_500)
+        val text = io.listen("ATMA", ms)
+        sent.addLast(clock())
+        raw("ATAR", 1_500)
+        text.orEmpty().split('\r', '\n').map { it.replace(" ", "").trim('>').uppercase() }
+            .filter { it.startsWith(id) && it.length in 5..19 && it.length % 2 == 1 && it.all { c -> c in "0123456789ABCDEF" } }
+            .map { l -> l.drop(3).chunked(2).map { it.toInt(16) } }
     }
 
     /** Commande tapée à la main. Renvoie le texte brut. */

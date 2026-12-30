@@ -243,6 +243,94 @@
    "min": 0,
    "max": 6,
    "validated": false
+  },
+  {
+   "id": "regen_nm",
+   "name": "Freinage électrique",
+   "header": "7E2",
+   "request": "21C3",
+   "formula": "4*E",
+   "unit": "Nm",
+   "min": 0,
+   "max": 400,
+   "validated": false
+  },
+  {
+   "id": "regen_request_nm",
+   "name": "Freinage électrique demandé",
+   "header": "7E2",
+   "request": "21C3",
+   "formula": "4*F",
+   "unit": "Nm",
+   "min": 0,
+   "max": 400,
+   "validated": false
+  },
+  {
+   "id": "master_nm",
+   "name": "Freinage total demandé (négatif)",
+   "header": "7E2",
+   "request": "21C3",
+   "formula": "4*R-512",
+   "unit": "Nm",
+   "min": -512,
+   "max": 508,
+   "validated": false
+  },
+  {
+   "id": "inverter1",
+   "name": "Température onduleur MG1",
+   "header": "7E2",
+   "request": "21C3",
+   "formula": "Y-40",
+   "unit": "°C",
+   "min": -40,
+   "max": 215,
+   "validated": false
+  },
+  {
+   "id": "inverter2",
+   "name": "Température onduleur MG2",
+   "header": "7E2",
+   "request": "21C3",
+   "formula": "Z-40",
+   "unit": "°C",
+   "min": -40,
+   "max": 215,
+   "validated": false
+  },
+  {
+   "id": "motor2",
+   "name": "Température moteur électrique 2",
+   "header": "7E2",
+   "request": "21C3",
+   "formula": "AA-40",
+   "unit": "°C",
+   "min": -40,
+   "max": 215,
+   "validated": false
+  },
+  {
+   "id": "motor1",
+   "name": "Température moteur électrique 1",
+   "header": "7E2",
+   "request": "21C3",
+   "formula": "AB-40",
+   "unit": "°C",
+   "min": -40,
+   "max": 215,
+   "validated": false
+  },
+  {
+   "id": "accelerator",
+   "name": "Pédale d'accélérateur",
+   "header": "7E2",
+   "request": "21C4",
+   "formula": "100*C/255",
+   "unit": "%",
+   "min": 0,
+   "max": 100,
+   "validated": false
   }
  ]
 }

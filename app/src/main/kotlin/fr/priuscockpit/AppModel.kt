@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import fr.priuscockpit.core.AlertGate
 import fr.priuscockpit.core.AlertLevel
+import fr.priuscockpit.core.BrakeBlend
 import fr.priuscockpit.core.CarSilentException
 import fr.priuscockpit.core.DriveZone
 import fr.priuscockpit.core.Dtc
@@ -158,6 +159,14 @@ class AppModel(private val app: Application) : SensorEventListener {
     var best50 by mutableStateOf(prefs.getFloat("best50", 0f).takeIf { it > 0 }); private set
     var best100 by mutableStateOf(prefs.getFloat("best100", 0f).takeIf { it > 0 }); private set
 
+    // Pédales
+    private var blend = BrakeBlend()
+    /** Appui de frein (%) où les plaquettes prennent le relais, appris au fil des freinages. */
+    var padThreshold by mutableStateOf<Double?>(null); private set
+    /** Une quinzaine de secondes de pédales : accélérateur, frein électrique, plaquettes, en %. */
+    val telemetry = mutableStateListOf<Triple<Double?, Double?, Double?>>()
+    var steeringOn by mutableStateOf(prefs.getBoolean("steering", true)); private set
+
     // Trajet
     var session by mutableStateOf(Session(movingAbove.toDouble(), true)); private set
     var summary by mutableStateOf<TripSummary>(session.recorder.summary()); private set
@@ -295,7 +304,7 @@ class AppModel(private val app: Application) : SensorEventListener {
                             if (linkState != LinkState.WAITING_CAR) setLink(LinkState.CONNECTING, "Vgate trouvé, dialogue avec la voiture…")
                             l.initialize()
                             adapter = l.adapter
-                            (reader ?: LiveReader(l, android.os.SystemClock::elapsedRealtime, invertCurrent).also { it.prepare() }).also { reader = it }
+                            (reader ?: LiveReader(l, android.os.SystemClock::elapsedRealtime, invertCurrent, steeringOn).also { it.prepare() }).also { reader = it }
                         }
                         val s = r.cycle().copy(timeMs = System.currentTimeMillis())
                         if (s.rpm == null && s.speed == null) { reader = null; throw CarSilentException(fr.priuscockpit.core.ElmError.NO_DATA) }
@@ -344,6 +353,10 @@ class AppModel(private val app: Application) : SensorEventListener {
         demandKw = zones.totalKw.toFloat()
         litresPer100 = FuelTrimMonitor.litresPer100(s.maf, s.rpm, s.speed, e85Share / 100.0)?.let { consumption.step(it, dt) }
         trackLaunch(s)
+        if (blend.add(s) && live) prefs.edit().putString("blend", blend.samples.joinToString(";")).apply()
+        padThreshold = blend.threshold
+        telemetry += Triple(s.accel, s.brakeRegen?.let { it / VehicleState.BRAKE_FULL * 100 }, s.brakePads?.let { it / VehicleState.BRAKE_FULL * 100 })
+        if (telemetry.size > 150) telemetry.removeAt(0)
         fuel.add(s)
         val newSecond = session.add(s)
         if (newSecond) {
@@ -398,7 +411,8 @@ class AppModel(private val app: Application) : SensorEventListener {
     private fun newSession() {
         session = Session(movingAbove.toDouble(), !live)
         summary = session.recorder.summary()
-        speedHistory.clear(); hvTempHistory.clear()
+        speedHistory.clear(); hvTempHistory.clear(); telemetry.clear()
+        blend = BrakeBlend(if (live) prefs.getString("blend", "").orEmpty().split(';').mapNotNull { it.toDoubleOrNull() } else emptyList())
         gPeak = 0.0
     }
 
@@ -450,13 +464,34 @@ class AppModel(private val app: Application) : SensorEventListener {
         log(l.terminal(c))
     }
 
+    private suspend fun listenTo(l: ElmLink, id: String) {
+        log("${LocalTime.now().format(CLOCK)}  écoute $id")
+        val all = l.listen(id, 3_000)
+        // Quinze messages répartis sur toute l'écoute suffisent pour voir la valeur bouger.
+        val step = (all.size / 15).coerceAtLeast(1)
+        log(if (all.isEmpty()) "(rien reçu)" else "${all.size} messages\n" + all.filterIndexed { i, _ -> i % step == 0 }.joinToString("\n") { m -> m.joinToString(" ") { "%02X".format(it) } })
+    }
+
     fun send(command: String) { if (command.isNotBlank()) tool("Commande en cours") { run(it, command.trim().uppercase()) } }
     fun clearTerminal() = terminal.clear()
 
     /** Toutes les lectures utiles pour valider les capteurs de cette Prius, en une fois. */
-    fun fullReport() = tool("Relevé en cours, environ une minute") { l ->
+    fun fullReport() = tool("Relevé en cours, environ deux minutes") { l ->
         log("Prius Cockpit ${BuildConfig.VERSION_NAME}, ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, adaptateur « ${savedName ?: "?"} »")
         for (c in REPORT) run(l, c)
+        // Pédales et volant : la personne agit pendant que l'app écoute.
+        busy = "Appuie doucement sur le frein, puis relâche, plusieurs fois"
+        run(l, "ATSH7E2")
+        repeat(8) { run(l, "21C3") }
+        listenTo(l, "030")
+        busy = "Tourne un peu le volant, à gauche puis à droite"
+        listenTo(l, "025")
+        busy = "Appuie doucement sur l'accélérateur, levier sur P"
+        run(l, "ATSH7E2")
+        repeat(4) { run(l, "21C4") }
+        listenTo(l, "244")
+        busy = "Fin du relevé"
+        for (id in listOf("022", "023")) listenTo(l, id)
         toolMessage = "Relevé terminé. Partage-le avec le bouton ci-dessous."
     }
 
@@ -528,6 +563,7 @@ class AppModel(private val app: Application) : SensorEventListener {
     fun chooseMovingAbove(v: Int) { movingAbove = v; prefs.edit().putInt("movingAbove", v).apply() }
     fun chooseAutoConnect(v: Boolean) { autoConnect = v; prefs.edit().putBoolean("autoConnect", v).apply() }
     fun chooseInvertCurrent(v: Boolean) { invertCurrent = v; prefs.edit().putBoolean("invertCurrent", v).apply(); if (live) connect() }
+    fun chooseSteering(v: Boolean) { steeringOn = v; prefs.edit().putBoolean("steering", v).apply(); if (live) connect() }
     fun chooseOverheat(v: Boolean) { overheat = v; sim.overheat = v }
     fun chooseFan(v: Int) { fanRequest = v; sim.fanRequest = v }
 

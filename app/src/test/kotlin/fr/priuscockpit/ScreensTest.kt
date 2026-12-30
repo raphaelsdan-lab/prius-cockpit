@@ -14,6 +14,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowChoreographer
 import java.io.File
 import java.time.Duration
 
@@ -25,6 +26,9 @@ class ScreensTest {
     private val out = File(System.getProperty("captures") ?: "build/captures").apply { mkdirs() }
 
     private fun shoot(name: String, qualifiers: String, prepare: (AppModel) -> Unit) {
+        // Les images avancent au rythme de l'horloge simulée, sinon une animation sans fin bloque le test.
+        ShadowChoreographer.setPaused(true)
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
         RuntimeEnvironment.setQualifiers(qualifiers)
         val model = (RuntimeEnvironment.getApplication() as PriusApp).model
         model.chooseAnimations(false)
@@ -40,7 +44,7 @@ class ScreensTest {
         c.pause().stop().destroy()
     }
 
-    private val tall = "w412dp-h2300dp-port-xhdpi"
+    private val tall = "w412dp-h3000dp-port-xhdpi"
 
     @Test fun cockpit() = shoot("paysage", "w915dp-h412dp-land-xhdpi") {}
     @Test fun dashboard() = shoot("1-compteur", tall) {}
