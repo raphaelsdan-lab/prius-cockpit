@@ -4,7 +4,7 @@ Tableau de bord Android gratuit et hors ligne pour la Toyota Prius 2 (2005), pen
 
 ![Compteur en mode thermique](docs/captures/cockpit-thermique.png)
 
-**État : version 0.1, mode démo.** Toutes les valeurs sont simulées et l'app ne se connecte pas encore à la voiture.
+**État : version 0.2, mode démo.** Toutes les valeurs sont simulées et l'app ne se connecte pas encore à la voiture.
 
 ## Installer l'app
 
@@ -17,7 +17,7 @@ Si une mise à jour est refusée pour « conflit de signature », désinstalle l
 ## Contenu de la démo
 
 - **Paysage :** compteur plein écran. Touche l'écran pour afficher les boutons (menus, blocage, nuit, HUD).
-- **Portrait :** Compteur, Trajet, E85, Batterie et Réglages.
+- **Portrait :** Compteur, Trajet, Moteur, Batterie et Réglages.
 - **Réglages > Simuler une surchauffe :** déclenche l'alerte à l'écran et à la voix.
 
 ## Construire l'APK

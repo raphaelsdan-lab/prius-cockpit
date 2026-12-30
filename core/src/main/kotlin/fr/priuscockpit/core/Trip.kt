@@ -26,6 +26,9 @@ data class TripSummary(
     val evKm: Double, val evS: Double, val engineStarts: Int, val idleS: Double,
     /** Temps sans donnée exploitable (coupure Bluetooth). Exclu des moyennes. */
     val gapS: Double,
+    /** Énergie rendue à la batterie HT en freinant ou en ralentissant, et énergie qu'elle a fournie, en kWh. */
+    val recoveredKwh: Double = 0.0,
+    val suppliedKwh: Double = 0.0,
 ) {
     val evShare: Double? get() = if (distanceKm < 0.01) null else evKm / distanceKm * 100
 }
@@ -40,11 +43,14 @@ class TripRecorder(private val movingAbove: Double = 2.0, private val maxGapMs: 
     private var moving = 0.0; private var stopped = 0.0; private var ev = 0.0; private var idle = 0.0; private var gap = 0.0
     private var movingDistance = 0.0
     private var starts = 0
+    private var recovered = 0.0; private var supplied = 0.0
     private var engineOn: Boolean? = null
     private var maxSpeed: Double? = null
     private var minSpeed: Double? = null
 
     val coolant = RangeStat(); val intake = RangeStat(); val hvTemp = RangeStat()
+    val rpm = RangeStat(); val load = RangeStat(); val speed = RangeStat(); val soc = RangeStat(); val hvPower = RangeStat()
+    val blockDelta = RangeStat()
     val ltft = RangeStat(); val stft = RangeStat(); val volts12 = RangeStat()
 
     fun add(s: VehicleState) {
@@ -52,6 +58,8 @@ class TripRecorder(private val movingAbove: Double = 2.0, private val maxGapMs: 
         if (prev != null && s.timeMs <= prev.timeMs) return
         coolant.add(s.coolant); intake.add(s.intake); hvTemp.add(s.hvTempMax)
         ltft.add(s.ltft); stft.add(s.stft); volts12.add(s.volts12)
+
+        rpm.add(s.rpm); load.add(s.load); speed.add(s.speed); soc.add(s.soc); hvPower.add(s.hvPower); blockDelta.add(s.blockDelta)
 
         s.rpm?.let { rpm ->
             val on = rpm > 0
@@ -66,6 +74,11 @@ class TripRecorder(private val movingAbove: Double = 2.0, private val maxGapMs: 
         if (prev == null) return
 
         val dt = (s.timeMs - prev.timeMs) / 1000.0
+        if (s.timeMs - prev.timeMs <= maxGapMs && s.hvPower != null) {
+            // Seul le freinage compte comme récupération : une recharge par le moteur thermique n'en est pas une.
+            if (s.mode == DriveMode.REGEN) recovered -= s.hvPower * dt / 3600
+            else if (s.hvPower > 0) supplied += s.hvPower * dt / 3600
+        }
         val v0 = prev.speed; val v1 = s.speed
         if (v0 == null || v1 == null || s.timeMs - prev.timeMs > maxGapMs) { gap += dt; return }
 
@@ -86,7 +99,7 @@ class TripRecorder(private val movingAbove: Double = 2.0, private val maxGapMs: 
             distance, measured + gap, moving, stopped,
             if (moving > 0) movingDistance / moving * 3600 else null,
             if (measured > 0) distance / measured * 3600 else null,
-            maxSpeed, minSpeed, evDistance, ev, starts, idle, gap,
+            maxSpeed, minSpeed, evDistance, ev, starts, idle, gap, recovered, supplied,
         )
     }
 }

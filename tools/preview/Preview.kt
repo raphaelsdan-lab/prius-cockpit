@@ -36,9 +36,7 @@ fun main(a: Array<String>) {
     for (i in 0..4000) {
         if (i == 2600) sim.overheat = true
         val s = sim.step(0.1, i * 100L); trip.add(s)
-        val t = trip.summary()
-        states += CockpitFrame(s, s.rpm!!.toFloat(), s.speed!!.toFloat(), s.hvPower!!.toFloat(), t.distanceKm, t.evShare, 20.0,
-            if (s.hvTempMax!! >= 45) "Batterie HT : ${s.hvTempMax!!.toInt()} °C" else null, true)
+        states += CockpitFrame(s, s.rpm!!.toFloat(), s.speed!!.toFloat(), s.hvPower!!.toFloat(), if (s.hvTempMax!! >= 45) "Batterie hybride : ${s.hvTempMax!!.toInt()} °C" else null, true)
     }
     fun save(name: String, w: Int, h: Int, draw: (Surface2D) -> Unit) {
         val im = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB); val g = im.createGraphics()

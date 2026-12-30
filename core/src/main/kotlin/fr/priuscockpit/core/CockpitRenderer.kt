@@ -31,9 +31,6 @@ data class CockpitFrame(
     val rpm: Float,
     val speed: Float,
     val power: Float,
-    val tripKm: Double = 0.0,
-    val evShare: Double? = null,
-    val usualTrim: Double? = null,
     val alert: String? = null,
     val demo: Boolean = false,
 )
@@ -63,33 +60,29 @@ class CockpitRenderer(private val p: Palette) {
         const val RED_FROM = 4500f
         private const val START = 150f
         private const val SWEEP = 240f
-        private const val MAX_KW = 21f
+        private const val MAX_KW = 21.0
+        const val KW_TO_HP = 1.35962
     }
 
     fun modeColor(m: DriveMode) = when (m) {
         DriveMode.EV -> p.ev; DriveMode.ENGINE -> p.engine; DriveMode.REGEN -> p.regen; DriveMode.STOP -> p.dim
     }
 
-    /** Cockpit complet, format paysage. */
+    /** Cockpit plein écran : l'essentiel seulement. Le reste est dans les pages en portrait. */
     fun landscape(s: Surface2D, f: CockpitFrame) {
         val h = s.height; val w = s.width; val u = h / 420f
-        val r = min(h * 0.44f, w * 0.215f); val cx = w / 2; val cy = h * 0.525f
+        val r = min(h * 0.475f, w * 0.225f); val cx = w / 2; val cy = h * 0.565f
         gauge(s, f, cx, cy, r)
 
         val st = f.state
-        val colW = cx - r * 1.34f - 28 * u
-        val left = 28 * u; val right = w - left
-        val rows = FloatArray(4) { (98f + 88f * it) * u }
-        readout(s, u, left, rows[0], colW, false, "CHARGE HT", st.soc, "%", 0, 40.0, 80.0, p.ev)
-        readout(s, u, left, rows[1], colW, false, "TEMP. BATTERIE HT", st.hvTempMax, "°C", 0, 10.0, 55.0, heat(st.hvTempMax, 40.0, 45.0))
-        readout(s, u, left, rows[2], colW, false, "PUISSANCE HT", f.power.toDouble().takeIf { st.hvPower != null }, "kW", 0, 0.0, 21.0, if (f.power < 0) p.regen else p.engine, true)
-        readout(s, u, left, rows[3], colW, false, "VENTILATEUR HT", st.fanLevel?.toDouble(), "/ 6", 0, 0.0, 6.0, p.ev)
-        val trim = if (st.ltft != null) st.ltft + (st.stft ?: 0.0) else null
-        val trimColor = when (trim?.let { FuelTrimMonitor.level(it, f.usualTrim) }) { AlertLevel.RED -> p.alarm; AlertLevel.ORANGE -> p.warn; else -> p.regen }
-        readout(s, u, right, rows[0], colW, true, "EAU MOTEUR", st.coolant, "°C", 0, 20.0, 110.0, if ((st.coolant ?: 90.0) < 60) p.ev else heat(st.coolant, 98.0, 104.0))
-        readout(s, u, right, rows[1], colW, true, "AIR ADMISSION", st.intake, "°C", 0, -10.0, 60.0, p.ev)
-        readout(s, u, right, rows[2], colW, true, "CIRCUIT 12 V", st.volts12, "V", 1, 11.0, 15.0, if ((st.volts12 ?: 14.0) < 12.0) p.alarm else p.regen)
-        readout(s, u, right, rows[3], colW, true, "CORRECTION E85", trim, "%", 0, 0.0, 35.0, trimColor, true)
+        val left = 30 * u; val right = w - left
+        val colW = min(cx - r * 1.16f - left, 210 * u)
+        val top = 178 * u; val bottom = 312 * u
+        readout(s, u, left, top, colW, false, "TEMP. MOTEUR", st.coolant, "°C", 20.0, 110.0, if ((st.coolant ?: 90.0) < 60) p.ev else heat(st.coolant, 98.0, 104.0))
+        readout(s, u, left, bottom, colW, false, "TEMP. BATTERIE", st.hvTempMax, "°C", 10.0, 55.0, heat(st.hvTempMax, 40.0, 45.0))
+        readout(s, u, right, top, colW, true, "CHARGE BATTERIE", st.soc, "%", 40.0, 80.0, if ((st.soc ?: 60.0) < 45) p.warn else p.ev)
+        val hp = if (st.hvPower == null) null else f.power * KW_TO_HP
+        readout(s, u, right, bottom, colW, true, if (f.power < -1) "RECHARGE" else "PUISSANCE ÉLEC.", hp?.let { abs(it) }, "ch", 0.0, MAX_KW * KW_TO_HP, if (f.power < 0) p.regen else p.engine)
 
         if (f.alert != null) {
             val bw = min(w * 0.6f, 430 * u)
@@ -101,7 +94,7 @@ class CockpitRenderer(private val p: Palette) {
 
     /** Cadran seul, centré dans un carré. */
     fun square(s: Surface2D, f: CockpitFrame) =
-        gauge(s, f, s.width / 2, s.height * 0.53f, min(s.width, s.height) * 0.395f)
+        gauge(s, f, s.width / 2, s.height * 0.56f, min(s.width, s.height) * 0.46f)
 
     private fun heat(v: Double?, warn: Double, alarm: Double) = when {
         v == null -> p.dim; v >= alarm -> p.alarm; v >= warn -> p.warn; else -> p.regen
@@ -110,7 +103,7 @@ class CockpitRenderer(private val p: Palette) {
     private fun gauge(s: Surface2D, f: CockpitFrame, cx: Float, cy: Float, r: Float) {
         val mode = f.state.mode; val color = modeColor(mode)
         val over = f.rpm >= RED_FROM
-        s.glow(cx, cy, r * 1.25f, (if (over) p.alarm else color).alpha(0.22f))
+        s.glow(cx, cy, r * 1.02f, (if (over) p.alarm else color).alpha(0.22f))
 
         // Piste, zone rouge et graduations
         val band = r * 0.115f; val rb = r * 0.93f
@@ -141,18 +134,6 @@ class CockpitRenderer(private val p: Palette) {
             ray(s, cx, cy, START + end, r * 1.01f, r * 0.72f, r * 0.022f, p.ink)
         }
 
-        // Arcs extérieurs : puissance HT à gauche (haut = décharge, bas = recharge), charge batterie à droite
-        val ro = r * 1.12f; val ow = r * 0.045f
-        s.arc(cx, cy, ro, 146f, 68f, ow, p.faint)
-        val ps = 34f * (f.power / MAX_KW).coerceIn(-1f, 1f)
-        if (abs(ps) > 0.3f) s.arc(cx, cy, ro, if (ps < 0) 180f + ps else 180f, abs(ps), ow, if (ps < 0) p.regen else p.engine)
-        ray(s, cx, cy, 180f, ro + ow * 0.9f, ro - ow * 0.9f, r * 0.012f, p.ink)
-        s.arc(cx, cy, ro, -34f, 68f, ow, p.faint)
-        f.state.soc?.let {
-            val q = 68f * ((it - 40) / 40).coerceIn(0.0, 1.0).toFloat()
-            s.arc(cx, cy, ro, 34f - q, q, ow, if (it < 45) p.warn else p.ev)
-        }
-
         // Vitesse et mode
         s.text(f.state.speed?.let { "${f.speed.roundToInt()}" } ?: "--", cx, cy + r * 0.19f, r * 0.64f, p.ink, Align.CENTER, true)
         s.text("km/h", cx, cy + r * 0.36f, r * 0.125f, p.dim)
@@ -160,27 +141,21 @@ class CockpitRenderer(private val p: Palette) {
         s.box(cx - pw / 2, py, pw, ph, ph / 2, color.alpha(0.20f))
         s.text(mode.label, cx, py + ph * 0.72f, r * 0.14f, if (mode == DriveMode.STOP) p.ink else color, Align.CENTER, true)
         s.text(f.state.rpm?.let { "${(f.rpm / 10).roundToInt() * 10} tr/min" } ?: "-- tr/min", cx, cy - r * 0.40f, r * 0.115f, p.dim)
-        val trip = "%.1f km".format(java.util.Locale.FRANCE, f.tripKm) + (f.evShare?.let { "  ·  ${it.roundToInt()} % EV" } ?: "")
-        s.text(trip, cx, cy + r * 0.84f, r * 0.115f, p.dim)
     }
 
     private fun readout(
         s: Surface2D, u: Float, x: Float, y: Float, w: Float, rightAligned: Boolean, label: String, value: Double?,
-        unit: String, decimals: Int, lo: Double, hi: Double, color: Int, signed: Boolean = false,
+        unit: String, lo: Double, hi: Double, color: Int,
     ) {
         val al = if (rightAligned) Align.RIGHT else Align.LEFT
-        s.text(label, x, y - 34 * u, 13 * u, p.dim, al)
-        val number = value?.let {
-            val t = "%.${decimals}f".format(java.util.Locale.FRANCE, abs(it))
-            val zero = t.all { c -> c == '0' || c == ',' }
-            (if (zero) "" else if (it < 0) "\u2212" else if (signed) "+" else "") + t
-        } ?: "--"
-        s.text("$number $unit", x, y, 33 * u, if (value == null) p.dim else if (color == p.alarm || color == p.warn) color else p.ink, al, true)
-        val by = y + 9 * u; val bh = 4 * u
+        s.text(label, x, y - 50 * u, 16 * u, p.dim, al)
+        val alerting = color == p.alarm || color == p.warn
+        s.text("${value?.roundToInt() ?: "--"} $unit", x, y, 50 * u, if (value == null) p.dim else if (alerting) color else p.ink, al, true)
+        val by = y + 13 * u; val bh = 5 * u
         s.box(if (rightAligned) x - w else x, by, w, bh, bh / 2, p.faint)
         if (value != null) {
-            val frac = (((if (lo == 0.0) abs(value) else value) - lo) / (hi - lo)).coerceIn(0.0, 1.0).toFloat()
-            if (frac > 0.01f) s.box(if (rightAligned) x - w * frac else x, by, w * frac, bh, bh / 2, color)
+            val frac = ((value - lo) / (hi - lo)).coerceIn(0.0, 1.0).toFloat()
+            if (frac > 0.02f) s.box(if (rightAligned) x - w * frac else x, by, w * frac, bh, bh / 2, color)
         }
     }
 

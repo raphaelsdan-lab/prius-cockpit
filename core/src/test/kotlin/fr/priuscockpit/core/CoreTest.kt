@@ -123,6 +123,12 @@ class CoreTest {
         listOf(0.0, 900.0, 900.0, 0.0, 0.0, 1200.0).forEachIndexed { i, rpm -> r.add(s(i, 0.0, rpm)) }
         assertEquals(2, r.summary().engineStarts); assertEquals(3.0, r.summary().idleS, 0.0)
     }
+    @Test fun recoveredEnergyIgnoresEngineCharging() {
+        val r = TripRecorder()
+        fun x(t: Int, kw: Double, load: Double) = VehicleState(t * 1000L, rpm = 1500.0, speed = 50.0, load = load, hvPower = kw)
+        r.add(x(0, 0.0, 0.0)); for (t in 1..36) r.add(x(t, -10.0, 0.0)); for (t in 37..72) r.add(x(t, -10.0, 60.0)); for (t in 73..108) r.add(x(t, 5.0, 60.0))
+        assertEquals(0.1, r.summary().recoveredKwh, 1e-9); assertEquals(0.05, r.summary().suppliedKwh, 1e-9)
+    }
     @Test fun emptyTrip() { assertNull(TripRecorder().summary().avgMovingKmh); assertNull(TripRecorder().summary().minMovingKmh) }
 
     @Test fun e85Theory() {

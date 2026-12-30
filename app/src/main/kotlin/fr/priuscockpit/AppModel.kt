@@ -40,6 +40,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     var alert by mutableStateOf<String?>(null); private set
     /** Vitesse, une valeur par seconde, sur les trois dernières minutes. */
     val speedHistory = mutableStateListOf<Float>()
+    /** Température de la batterie HT, une valeur par seconde, sur les trois dernières minutes. */
+    val hvTempHistory = mutableStateListOf<Float>()
     /** Relevés de démo : gardés en mémoire seulement, pour ne pas polluer les futurs vrais relevés. */
     val readings = mutableStateListOf<Double>()
 
@@ -79,6 +81,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 if (n % 10 == 0) {
                     speedHistory += (s.speed ?: 0.0).toFloat()
                     if (speedHistory.size > 180) speedHistory.removeAt(0)
+                    s.hvTempMax?.let { hvTempHistory += it.toFloat() }
+                    if (hvTempHistory.size > 180) hvTempHistory.removeAt(0)
                 }
             }
         }

@@ -33,16 +33,19 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.priuscockpit.AppModel
 import fr.priuscockpit.BuildConfig
 import fr.priuscockpit.ScreenLock
 import fr.priuscockpit.core.AlertLevel
+import fr.priuscockpit.core.CockpitRenderer
 import fr.priuscockpit.core.FuelTrimMonitor
+import fr.priuscockpit.core.RangeStat
 import kotlin.math.roundToInt
 
-private val tabs = listOf("Compteur", "Trajet", "E85", "Batterie", "Réglages")
+private val tabs = listOf("Compteur", "Trajet", "Moteur", "Batterie", "Réglages")
 
 @Composable
 fun PortraitApp(model: AppModel) {
@@ -57,7 +60,7 @@ fun PortraitApp(model: AppModel) {
         }
         Box(Modifier.weight(1f)) {
             when (tab) {
-                0 -> DashboardPage(model); 1 -> TripPage(model); 2 -> FuelPage(model)
+                0 -> DashboardPage(model); 1 -> TripPage(model); 2 -> EnginePage(model)
                 3 -> BatteryPage(model); else -> SettingsPage(model)
             }
         }
@@ -79,12 +82,44 @@ fun PortraitApp(model: AppModel) {
 @Composable
 private fun DashboardPage(model: AppModel) = Page("Prius Cockpit") {
     val s = model.state
-    Note("Mode démo : toutes les valeurs sont simulées.", LocalPalette.current.warnC)
-    Gauge(model, full = false, modifier = Modifier.fillMaxWidth().aspectRatio(1f))
+    val r = model.trip
+    Note("Mode démo : valeurs simulées", LocalPalette.current.warnC)
+    Gauge(model, full = false, modifier = Modifier.fillMaxWidth().aspectRatio(1.08f))
     BigButton("Ouvrir le compteur plein écran", Modifier.fillMaxWidth(), primary = true) { model.chooseLock(ScreenLock.LANDSCAPE) }
     Card {
-        StatRow("Eau moteur" to "${s.coolant.fmt()} °C", "Batterie HT" to "${s.hvTempMax.fmt()} °C", "Charge HT" to "${s.soc.fmt()} %")
-        StatRow("Air admission" to "${s.intake.fmt()} °C", "Circuit 12 V" to "${s.volts12.fmt(1)} V", "Puissance HT" to "${s.hvPower.fmt(0, true)} kW")
+        StatRow("Temp. moteur" to "${s.coolant.fmt()} °C", "Temp. batterie" to "${s.hvTempMax.fmt()} °C", "Charge" to "${s.soc.fmt()} %")
+    }
+    Card("Tous les capteurs") {
+        SensorRow("", "Actuel", "Min", "Max", header = true)
+        Sensor("Vitesse", "km/h", s.speed, r.speed)
+        Sensor("Régime moteur", "tr/min", s.rpm, r.rpm)
+        Sensor("Charge moteur", "%", s.load, r.load)
+        Sensor("Temp. moteur", "°C", s.coolant, r.coolant)
+        Sensor("Air d'admission", "°C", s.intake, r.intake)
+        Sensor("Circuit 12 V", "V", s.volts12, r.volts12, 1)
+        Sensor("Temp. batterie", "°C", s.hvTempMax, r.hvTemp)
+        Sensor("Charge batterie", "%", s.soc, r.soc)
+        Sensor("Puissance batterie", "ch", s.hvPower.hp(), r.hvPower, scale = CockpitRenderer.KW_TO_HP)
+        Sensor("Écart entre blocs", "V", s.blockDelta, r.blockDelta, 2)
+        Note("Min et max depuis le début du trajet.")
+    }
+}
+
+private fun Double?.hp() = this?.times(CockpitRenderer.KW_TO_HP)
+
+@Composable
+private fun Sensor(name: String, unit: String, now: Double?, range: RangeStat, decimals: Int = 0, scale: Double = 1.0) =
+    SensorRow("$name ($unit)", now.fmt(decimals), range.min?.times(scale).fmt(decimals), range.max?.times(scale).fmt(decimals))
+
+@Composable
+private fun SensorRow(name: String, now: String, min: String, max: String, header: Boolean = false) {
+    val p = LocalPalette.current
+    Row(Modifier.fillMaxWidth().heightIn(min = if (header) 20.dp else 34.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(name, Modifier.weight(2.3f), color = p.dimC, fontSize = 15.sp)
+        for ((i, v) in listOf(now, min, max).withIndex()) Text(
+            v, Modifier.weight(1f), color = if (header || i > 0) p.dimC else p.inkC, textAlign = TextAlign.End,
+            fontFamily = Saira, fontWeight = if (i == 0 && !header) FontWeight.Bold else FontWeight.Medium, fontSize = if (header) 14.sp else 18.sp,
+        )
     }
 }
 
@@ -99,48 +134,75 @@ private fun TripPage(model: AppModel) = Page("Trajet en cours") {
     Card("Vitesse") {
         StatRow("Moyenne sans les arrêts" to "${t.avgMovingKmh.fmt(0)} km/h", "Moyenne avec les arrêts" to "${t.avgTotalKmh.fmt(0)} km/h")
         StatRow("Maximum" to "${t.maxKmh.fmt(0)} km/h", "Minimum en roulant" to "${t.minMovingKmh.fmt(0)} km/h")
-        SpeedChart(model)
-        Note("Trois dernières minutes, graduées de 0 à 130 km/h.")
+        HistoryChart(model.speedHistory.toList(), 130f, listOf(0f, 50f, 100f), LocalPalette.current.evC, "Vitesse des trois dernières minutes")
+        Note("Trois dernières minutes. Lignes à 0, 50 et 100 km/h.")
     }
     Card("Hybride") {
-        StatRow("Part en électrique" to "${t.evShare.fmt()} %", "Distance électrique" to "${t.evKm.fmt(1)} km")
+        val ev = t.evShare
+        if (ev != null) ShareBar(ev.toFloat() / 100)
+        StatRow("Roulé en électrique" to "${ev.fmt()} %", "Soit" to "${t.evKm.fmt(1)} km")
+        Note("Part de la distance parcourue moteur thermique éteint.")
         StatRow("Démarrages moteur" to "${t.engineStarts}", "Moteur au ralenti" to t.idleS.asDuration())
+        StatRow("Récupéré au freinage" to "${(t.recoveredKwh * 1000).fmt()} Wh", "Fourni par la batterie" to "${(t.suppliedKwh * 1000).fmt()} Wh")
     }
     Card("Températures (min / moyenne / max)") {
-        for ((name, x) in listOf("Eau moteur" to r.coolant, "Air admission" to r.intake, "Batterie HT" to r.hvTemp))
+        for ((name, x) in listOf("Moteur" to r.coolant, "Air admission" to r.intake, "Batterie" to r.hvTemp))
             Stat(name, "${x.min.fmt()} / ${x.avg.fmt()} / ${x.max.fmt()} °C")
+    }
+    Card("Carburant et 12 V") {
+        StatRow("Correction moyenne" to "${r.ltft.avg.fmt(1, true)} %", "Correction max" to "${r.ltft.max.fmt(1, true)} %")
+        StatRow("12 V minimum" to "${r.volts12.min.fmt(1)} V", "12 V moyen" to "${r.volts12.avg.fmt(1)} V")
     }
     BigButton("Démarrer un nouveau trajet", Modifier.fillMaxWidth()) { model.newTrip() }
 }
 
 @Composable
-private fun SpeedChart(model: AppModel) {
+private fun HistoryChart(values: List<Float>, max: Float, lines: List<Float>, color: Color, label: String) {
     val p = LocalPalette.current
-    val data = model.speedHistory.toList()
-    Canvas(Modifier.fillMaxWidth().height(130.dp).semantics { contentDescription = "Courbe de vitesse des trois dernières minutes" }) {
-        for (v in listOf(0f, 50f, 100f)) {
-            val y = size.height * (1 - v / 130f)
+    Canvas(Modifier.fillMaxWidth().height(130.dp).semantics { contentDescription = label }) {
+        for (v in lines) {
+            val y = size.height * (1 - v / max)
             drawLine(p.lineC, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
         }
-        if (data.size > 1) {
+        if (values.size > 1) {
             val path = Path()
-            data.forEachIndexed { i, v ->
-                val x = size.width * i / (data.size - 1)
-                val y = size.height * (1 - (v / 130f).coerceIn(0f, 1f))
+            values.forEachIndexed { i, v ->
+                val x = size.width * i / (values.size - 1)
+                val y = size.height * (1 - (v / max).coerceIn(0f, 1f))
                 if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
-            drawPath(path, p.evC, style = Stroke(2.5.dp.toPx()))
+            drawPath(path, color, style = Stroke(2.5.dp.toPx()))
         }
     }
 }
 
+/** Part électrique (cyan) et thermique (orange) du trajet. */
 @Composable
-private fun FuelPage(model: AppModel) = Page("Suivi E85") {
+private fun ShareBar(ev: Float) {
+    val p = LocalPalette.current
+    Canvas(Modifier.fillMaxWidth().height(12.dp).semantics { contentDescription = "Part électrique : ${(ev * 100).roundToInt()} %" }) {
+        val r = CornerRadius(size.height / 2)
+        drawRoundRect(p.engineC, cornerRadius = r)
+        if (ev > 0.02f) drawRoundRect(p.evC, size = Size(size.width * ev.coerceAtMost(1f), size.height), cornerRadius = r)
+    }
+}
+
+@Composable
+private fun EnginePage(model: AppModel) = Page("Moteur et E85") {
+    val s = model.state
+    Card("Moteur") {
+        StatRow("Température" to "${s.coolant.fmt()} °C", "Air d'admission" to "${s.intake.fmt()} °C")
+        StatRow("Régime" to "${s.rpm.fmt()} tr/min", "Charge moteur" to "${s.load.fmt()} %")
+        StatRow("Circuit 12 V" to "${s.volts12.fmt(1)} V", "12 V minimum" to "${model.trip.volts12.min.fmt(1)} V")
+        val c = s.coolant
+        if (c != null) Note(if (c < 60) "Moteur froid : roule en douceur." else if (c < 80) "Moteur en chauffe." else if (c < 98) "Moteur à bonne température." else "Moteur très chaud.")
+        Note("Sonde de mélange : ${s.loop.label.lowercase()}")
+    }
     val p = LocalPalette.current
     val total = model.totalTrim
     val level = total?.let { FuelTrimMonitor.level(it, model.usualTrim) }
     val color = when (level) { AlertLevel.RED -> p.alarmC; AlertLevel.ORANGE -> p.warnC; AlertLevel.OK -> p.regenC; null -> p.dimC }
-    Card("Correction de carburant") {
+    Card("Correction E85") {
         Text("${total.fmt(1, true)} %", color = color, fontFamily = Saira, fontWeight = FontWeight.Bold, fontSize = 52.sp)
         StatRow("Lente (LTFT)" to "${model.state.ltft.fmt(1, true)} %", "Rapide (STFT)" to "${model.state.stft.fmt(1, true)} %")
         Note("L'éthanol demande plus de carburant que l'essence. Ce chiffre montre ce que ta Prius ajoute d'elle-même pour compenser.")
@@ -171,19 +233,28 @@ private fun FuelPage(model: AppModel) = Page("Suivi E85") {
 @Composable
 private fun BatteryPage(model: AppModel) = Page("Batterie hybride") {
     val s = model.state
+    val r = model.trip
     Card {
-        StatRow("Charge" to "${s.soc.fmt()} %", "Puissance" to "${s.hvPower.fmt(1, true)} kW", "Écart blocs" to "${s.blockDelta.fmt(2)} V")
-        StatRow(*s.hvTemps.mapIndexed { i, t -> "Sonde TB${i + 1}" to "${t.fmt(1)} °C" }.toTypedArray())
+        StatRow("Charge" to "${s.soc.fmt()} %", "Température" to "${s.hvTempMax.fmt()} °C")
+        val kw = s.hvPower
+        StatRow((if ((kw ?: 0.0) < 0) "Recharge" else "Puissance fournie") to "${kw.hp()?.let { kotlin.math.abs(it) }.fmt()} ch", "Tension totale" to "${s.blocks.takeIf { it.isNotEmpty() }?.sum().fmt()} V")
+        StatRow("Charge min / max" to "${r.soc.min.fmt()} / ${r.soc.max.fmt()} %", "Temp. min / max" to "${r.hvTemp.min.fmt()} / ${r.hvTemp.max.fmt()} °C")
+    }
+    Card("Température") {
+        HistoryChart(model.hvTempHistory.toList(), 60f, listOf(0f, 20f, 40f), LocalPalette.current.engineC, "Température de la batterie sur trois minutes")
+        Note("Trois dernières minutes. Lignes à 0, 20 et 40 °C.")
+        StatRow(*s.hvTemps.mapIndexed { i, t -> "Sonde ${i + 1}" to "${t.fmt(1)} °C" }.toTypedArray())
     }
     Card("Les 14 blocs") {
         BlockChart(s.blocks)
+        StatRow("Écart actuel" to "${s.blockDelta.fmt(2)} V", "Écart maximum" to "${r.blockDelta.max.fmt(2)} V")
         val low = s.blocks.indices.minByOrNull { s.blocks[it] }
         if (low != null) Note("Le plus bas : bloc ${low + 1} à ${s.blocks[low].fmt(2)} V. Un bloc qui décroche toujours à l'accélération est souvent le premier à fatiguer.")
     }
     Card("Ventilateur (simulation)") {
         Choice(listOf("Auto", "1", "2", "3", "4", "5", "6"), model.fanRequest) { model.chooseFan(it) }
         Note("Vitesse actuelle : ${s.fanLevel ?: "--"} sur 6. Rien n'est envoyé à la voiture dans cette version.")
-        if (model.fanRequest != 0) BigButton("Rendre la main à l'ECU", Modifier.fillMaxWidth(), primary = true) { model.chooseFan(0) }
+        if (model.fanRequest != 0) BigButton("Rendre la main à la voiture", Modifier.fillMaxWidth(), primary = true) { model.chooseFan(0) }
     }
 }
 
@@ -202,7 +273,7 @@ private fun BlockChart(blocks: List<Double>) {
         }
     }
     Row(Modifier.fillMaxWidth()) {
-        for (i in 1..blocks.size) Text("$i", Modifier.weight(1f), color = p.dimC, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        for (i in 1..blocks.size) Text("$i", Modifier.weight(1f), color = p.dimC, fontSize = 12.sp, textAlign = TextAlign.Center)
     }
     Note("Barres zoomées : elles montrent les écarts, pas la tension totale.")
 }

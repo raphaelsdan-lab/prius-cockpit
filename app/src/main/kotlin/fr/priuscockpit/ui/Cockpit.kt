@@ -12,10 +12,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,6 +34,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import fr.priuscockpit.AppModel
 import fr.priuscockpit.R
@@ -130,7 +131,7 @@ fun Gauge(model: AppModel, full: Boolean, modifier: Modifier = Modifier) {
         frame // relit l'horloge : force le dessin à chaque image
         val f = CockpitFrame(
             model.state, rpm.value.toFloat(), speed.value.toFloat(), power.value.toFloat(),
-            model.summary.distanceKm, model.summary.evShare, model.usualTrim, model.alert, demo = true,
+            model.alert, demo = true,
         )
         drawIntoCanvas {
             surface.canvas = it.nativeCanvas
@@ -146,10 +147,13 @@ fun CockpitScreen(model: AppModel) {
     var controls by remember { mutableStateOf(true) }
     LaunchedEffect(controls) { if (controls) { delay(4_000); controls = false } }
 
+    // Même marge des deux côtés, pour que le cadran reste centré malgré la caméra.
+    val cutout = WindowInsets.displayCutout.asPaddingValues()
+    val side = maxOf(cutout.calculateLeftPadding(LayoutDirection.Ltr), cutout.calculateRightPadding(LayoutDirection.Ltr))
     Box(
         Modifier.fillMaxSize().background(Color.Black)
             .pointerInput(Unit) { detectTapGestures { controls = !controls } }
-            .windowInsetsPadding(WindowInsets.displayCutout),
+            .padding(horizontal = side),
     ) {
         Gauge(model, full = true, modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = if (model.hud) -1f else 1f })
         if (controls) {
