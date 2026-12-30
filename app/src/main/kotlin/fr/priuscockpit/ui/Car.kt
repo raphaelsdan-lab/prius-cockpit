@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -44,7 +45,7 @@ fun EnginePage(model: AppModel) = Page("Moteur et E85") {
         StatRow("Lente (LTFT)" to "${s.ltft.fmt(1, true)} %", "Rapide (STFT)" to "${s.stft.fmt(1, true)} %")
     }
     Card("Moteur") {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Meter("Température", s.coolant, "°C", 20.0, 110.0, heatColor(s.coolant, 98.0, 104.0), Modifier.weight(1f))
             Meter("Charge moteur", s.load, "%", 0.0, 100.0, p.engineC, Modifier.weight(1f))
         }
@@ -81,6 +82,7 @@ fun EnginePage(model: AppModel) = Page("Moteur et E85") {
         Big("${model.e85Share} % E85 / ${100 - model.e85Share} % SP95-E10", size = 20)
         Slider(
             value = model.e85Share.toFloat(), onValueChange = { model.chooseShare((it / 5).roundToInt() * 5) }, valueRange = 0f..100f,
+            colors = SliderDefaults.colors(thumbColor = p.inkC, activeTrackColor = p.chargeC, inactiveTrackColor = p.lineC),
             modifier = Modifier.semantics { contentDescription = "Part d'E85 dans le réservoir" },
         )
         Note("Correction théorique : ${FuelTrimMonitor.expectedExtraFuel(share, 0.65).fmt(0, true)} à ${FuelTrimMonitor.expectedExtraFuel(share, 0.85).fmt(0, true)} %, selon la teneur en éthanol de la saison.")
@@ -109,12 +111,12 @@ fun BatteryPage(model: AppModel) = Page("Batterie hybride") {
     val s = model.state
     val r = model.session.recorder
     Card {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Meter("Charge", s.soc, "%", 40.0, 80.0, p.chargeC, Modifier.weight(1f))
             Meter("Température", s.hvTempMax, "°C", 10.0, 55.0, heatColor(s.hvTempMax, 40.0, 45.0), Modifier.weight(1f))
         }
         val hp = s.hvPower.hp()
-        StatRow((if ((hp ?: 0.0) < 0) "Recharge" else "Puissance fournie") to "${hp?.let { abs(it) }.fmt()} ch", "Tension totale" to "${s.blocks.takeIf { it.isNotEmpty() }?.sum().fmt()} V")
+        StatRow((if ((hp ?: 0.0) < -0.5) "Recharge" else "Puissance fournie") to "${hp?.let { abs(it) }.fmt()} ch", "Tension totale" to "${s.blocks.takeIf { it.isNotEmpty() }?.sum().fmt()} V")
         StatRow("Charge min / max" to "${r.soc.min.fmt()} / ${r.soc.max.fmt()} %", "Temp. min / max" to "${r.hvTemp.min.fmt()} / ${r.hvTemp.max.fmt()} °C")
         Note("La Prius garde volontairement la charge entre 40 et 80 % pour ménager la batterie.")
     }
@@ -150,7 +152,7 @@ private fun BlockChart(blocks: List<Double>) {
         val gap = 5.dp.toPx(); val w = (size.width - gap * (blocks.size - 1)) / blocks.size
         blocks.forEachIndexed { i, v ->
             // Échelle zoomée autour de la moyenne pour rendre les petits écarts visibles.
-            val h = size.height * (0.6 + (v - mid) * 1.6).coerceIn(0.05, 1.0).toFloat()
+            val h = size.height * (0.75 + (v - mid) * 1.6).coerceIn(0.05, 1.0).toFloat()
             drawRoundRect(if (v == lo) p.warnC else p.chargeC, Offset(i * (w + gap), size.height - h), Size(w, h), CornerRadius(3.dp.toPx()))
         }
     }

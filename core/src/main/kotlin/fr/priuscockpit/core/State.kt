@@ -66,7 +66,11 @@ class Smoother(private val tauSeconds: Double) {
     var value = 0.0
         private set
 
+    private var started = false
+
     fun step(target: Double, dtSeconds: Double): Double {
+        // Première mesure : on s'y place directement au lieu de partir de zéro.
+        if (!started) { started = true; value = target; return value }
         value += (target - value) * (1 - exp(-dtSeconds.coerceIn(0.0, 0.25) / tauSeconds))
         return value
     }

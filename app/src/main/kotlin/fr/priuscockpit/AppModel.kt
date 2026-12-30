@@ -160,7 +160,7 @@ class AppModel(private val app: Application) : SensorEventListener {
     // Outils
     val terminal = mutableStateListOf<String>()
     var busy by mutableStateOf<String?>(null); private set
-    var diagnostic by mutableStateOf<DiagnosticResult?>(null); private set
+    var diagnostic by mutableStateOf<DiagnosticResult?>(null); internal set
     var toolMessage by mutableStateOf<String?>(null); private set
 
     private var link: ElmLink? = null
@@ -190,7 +190,7 @@ class AppModel(private val app: Application) : SensorEventListener {
         tts = TextToSpeech(app) { ttsReady = it == TextToSpeech.SUCCESS && tts.setLanguage(Locale.FRANCE) >= TextToSpeech.LANG_AVAILABLE }
         realReadings += prefs.getString("readings", "").orEmpty().split(';').mapNotNull { it.toDoubleOrNull() }
         fills += store.fills()
-        scope.launch { val t = withContext(Dispatchers.IO) { store.tripHeads() }; savedTrips.clear(); savedTrips += t }
+        scope.launch { val t = withContext(Dispatchers.IO) { store.tripHeads() }; savedTrips += t.filter { x -> savedTrips.none { it.startMs == x.startMs } }; savedTrips.sortByDescending { it.startMs } }
     }
 
     // --- Cycle de vie
@@ -208,6 +208,7 @@ class AppModel(private val app: Application) : SensorEventListener {
         foreground = false
         demoJob?.cancel(); demoJob = null
         sensors.unregisterListener(this)
+        triedAuto = false // la prochaine ouverture retentera la connexion
         if (live) saveSession(minKm = 0.1)
     }
 
@@ -261,6 +262,8 @@ class AppModel(private val app: Application) : SensorEventListener {
 
     private suspend fun liveLoop(address: String) {
         var failures = 0
+        var lastOk = android.os.SystemClock.elapsedRealtime()
+        fun tooLong() = android.os.SystemClock.elapsedRealtime() - lastOk > GIVE_UP_MS
         while (true) {
             val ble = BleElm(app)
             try {
@@ -279,8 +282,8 @@ class AppModel(private val app: Application) : SensorEventListener {
                             (reader ?: LiveReader(l, android.os.SystemClock::elapsedRealtime, invertCurrent).also { it.prepare() }).also { reader = it }
                         }
                         val s = r.cycle().copy(timeMs = System.currentTimeMillis())
-                        failures = 0
                         if (s.rpm == null && s.speed == null) { reader = null; throw CarSilentException(fr.priuscockpit.core.ElmError.NO_DATA) }
+                        failures = 0; lastOk = android.os.SystemClock.elapsedRealtime()
                         if (linkState != LinkState.LIVE) setLink(LinkState.LIVE, "")
                         if (session.lastMs > 0 && s.timeMs - session.lastMs > TRIP_END_MS) { saveSession(minKm = 0.1); newSession() }
                         publish(s, if (last == 0L) 0.1 else (s.timeMs - last) / 1000.0)
@@ -289,6 +292,8 @@ class AppModel(private val app: Application) : SensorEventListener {
                     } catch (e: CarSilentException) {
                         setLink(LinkState.WAITING_CAR, "${e.error.message}.")
                         state = VehicleState(System.currentTimeMillis())
+                        // Garder la liaison ouverte empêche le Vgate de dormir et use la batterie 12 V.
+                        if (tooLong()) { giveUp(); return }
                         delay(4_000)
                     }
                 }
@@ -302,8 +307,14 @@ class AppModel(private val app: Application) : SensorEventListener {
                 link = null
                 ble.close()
             }
+            if (tooLong()) { giveUp(); return }
             delay((2_000L * failures).coerceIn(2_000, 15_000))
         }
+    }
+
+    private fun giveUp() {
+        useDemo()
+        linkMessage = "Déconnexion automatique : la voiture n'a pas répondu pendant 10 minutes."
     }
 
     private fun setLink(s: LinkState, message: String) { linkState = s; linkMessage = message }
@@ -484,6 +495,7 @@ class AppModel(private val app: Application) : SensorEventListener {
 
     private companion object {
         const val TRIP_END_MS = 180_000L
+        const val GIVE_UP_MS = 600_000L
         val CLOCK: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss")
         val REPORT = listOf(
             "ATZ", "ATE0", "ATI", "ATRV", "ATL0", "ATS0", "ATH1", "ATSP6", "0100", "ATDP",

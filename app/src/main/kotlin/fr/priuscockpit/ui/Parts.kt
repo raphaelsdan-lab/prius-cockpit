@@ -216,16 +216,18 @@ fun Chart(
     val style = TextStyle(color = p.dimC, fontSize = 12.sp, fontFamily = Saira)
     var m = Modifier.fillMaxWidth().height(height.dp).semantics { contentDescription = label }
     if (onCursor != null) m = m
-        .pointerInput(Unit) { detectTapGestures { onCursor((it.x / size.width).coerceIn(0f, 1f)) } }
-        .pointerInput(Unit) { detectHorizontalDragGestures { c, _ -> onCursor((c.position.x / size.width).coerceIn(0f, 1f)) } }
+        .pointerInput(Unit) { detectTapGestures { onCursor(((it.x - 30.dp.toPx()) / (size.width - 30.dp.toPx())).coerceIn(0f, 1f)) } }
+        .pointerInput(Unit) { detectHorizontalDragGestures { c, _ -> onCursor(((c.position.x - 30.dp.toPx()) / (size.width - 30.dp.toPx())).coerceIn(0f, 1f)) } }
     Canvas(m) {
         fun y(v: Double) = (size.height * (1 - ((v - lo) / (hi - lo)).coerceIn(0.0, 1.0))).toFloat()
-        fun x(i: Int) = size.width * i / (values.size - 1).coerceAtLeast(1)
+        val left = 30.dp.toPx() // place des valeurs repères
+        val plot = size.width - left
+        fun x(i: Int) = left + plot * i / (values.size - 1).coerceAtLeast(1)
         shade?.forEachIndexed { i, on -> if (on && i < values.size - 1) drawRect(p.regenC.copy(alpha = 0.16f), Offset(x(i), 0f), Size(x(i + 1) - x(i) + 1, size.height)) }
         for (v in lines) {
-            drawLine(p.lineC, Offset(0f, y(v.toDouble())), Offset(size.width, y(v.toDouble())), 1.dp.toPx())
+            drawLine(p.lineC, Offset(left, y(v.toDouble())), Offset(size.width, y(v.toDouble())), 1.dp.toPx())
             val t = measurer.measure("$v", style)
-            drawText(t, topLeft = Offset(0f, (y(v.toDouble()) - t.size.height).coerceAtLeast(0f)))
+            drawText(t, topLeft = Offset(0f, (y(v.toDouble()) - t.size.height / 2).coerceIn(0f, size.height - t.size.height)))
         }
         val path = Path(); var open = false
         values.forEachIndexed { i, v ->

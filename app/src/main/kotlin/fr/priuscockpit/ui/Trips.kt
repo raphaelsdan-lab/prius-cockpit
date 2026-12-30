@@ -105,6 +105,7 @@ fun TripDetail(model: AppModel, t: TripLog) = Page(date(t.startMs, "d MMMM, HH:m
             var lo = floor(known.min() / 10) * 10
             var hi = ceil(known.max() / 10) * 10
             if (track == Track.SPEED) lo = 0.0
+            if (track == Track.SPEED) hi = ceil(known.max() / 20) * 20
             if (hi - lo < 10) hi = lo + 10
             Chart(v, lo, hi, listOf(lo.toInt(), ((lo + hi) / 2).toInt()), color, "Courbe ${track.label}", 96, cursor, { cursor = it }, if (track == Track.SPEED) ev else null)
             if (track == Track.SPEED) Note("Zones vertes : moteur thermique éteint.")

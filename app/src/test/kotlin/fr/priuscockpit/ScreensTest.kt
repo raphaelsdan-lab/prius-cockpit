@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
 import fr.priuscockpit.core.Fill
+import fr.priuscockpit.core.Readiness
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,6 +51,11 @@ class ScreensTest {
     @Test fun more() = shoot("5-plus", "w412dp-h915dp-port-xhdpi") { it.tab = 4 }
     @Test fun connection() = shoot("5-connexion", tall) { it.tab = 4; it.sub = SubPage.CONNECTION }
     @Test fun diagnostic() = shoot("5-diagnostic", "w412dp-h915dp-port-xhdpi") { it.tab = 4; it.sub = SubPage.DIAGNOSTIC }
+    @Test fun diagnosticResult() = shoot("5-diagnostic-resultat", tall) {
+        it.tab = 4; it.sub = SubPage.DIAGNOSTIC
+        it.diagnostic = DiagnosticResult(listOf("P0171", "P3000"), listOf("P0420"), null, Readiness(true, 2, listOf("Catalyseur", "Sondes à oxygène"), listOf("Vapeurs d'essence")))
+    }
+    @Test fun cockpitAlert() = shoot("paysage-alerte-nuit", "w915dp-h412dp-land-xhdpi") { it.chooseNight(true); it.chooseOverheat(true); repeat(420) { _ -> it.demoTick() } }
     @Test fun terminal() = shoot("5-terminal", "w412dp-h915dp-port-xhdpi") { it.tab = 4; it.sub = SubPage.TERMINAL }
     @Test fun settings() = shoot("5-reglages", tall) { it.tab = 4; it.sub = SubPage.SETTINGS }
     @Test fun fills() = shoot("5-pleins", tall) {

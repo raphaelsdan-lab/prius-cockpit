@@ -4,7 +4,7 @@ Tableau de bord Android gratuit et hors ligne pour la Toyota Prius 2 (2005), pen
 
 ![Compteur en zone POWER](docs/captures/cockpit-power.png)
 
-**État : version 0.4, mode démo.** Toutes les valeurs sont simulées et l'app ne se connecte pas encore à la voiture.
+**État : version 0.5.** Le mode démo est complet. La connexion à la voiture est écrite et testée contre un adaptateur simulé, mais pas encore sur une vraie Prius.
 
 ## Installer l'app
 
@@ -14,29 +14,41 @@ Tableau de bord Android gratuit et hors ligne pour la Toyota Prius 2 (2005), pen
 
 Si une mise à jour est refusée pour « conflit de signature », désinstalle l'ancienne version d'abord. Cela efface les données de l'app.
 
-## Contenu de la démo
+## Se connecter à la voiture
 
-- **Paysage :** compteur plein écran. Touche l'écran pour afficher les boutons (menus, blocage, nuit, HUD).
-- **Portrait :** Compteur, Trajet, Moteur, Batterie et Réglages.
-- **Réglages > Simuler une surchauffe :** déclenche l'alerte à l'écran et à la voix.
+1. Contact coupé, branche le Vgate sur la prise sous le tableau de bord.
+2. Appuie deux fois sur POWER sans toucher au frein (contact mis, sans READY).
+3. Dans l'app : **Plus > Connexion > Chercher mon Vgate**. Ne l'associe pas dans les réglages Bluetooth du téléphone.
+4. **Plus > Terminal > Lancer le relevé**, puis **Partager le texte** pour valider les capteurs de ta voiture.
+
+L'app se déconnecte seule après 10 minutes sans réponse de la voiture, pour ne pas garder l'adaptateur éveillé.
+
+## Contenu
+
+- **Paysage :** compteur avec zones CHARGE, ÉCO et POWER, G, consommation instantanée et températures. Touche l'écran pour les boutons (menus, blocage, nuit, HUD).
+- **Compteur :** état de la connexion et tous les capteurs avec min et max.
+- **Trajets :** statistiques sans les arrêts, part électrique, chronos, historique, courbes et export CSV.
+- **Moteur :** suivi E85, consommation, batterie 12 V.
+- **Batterie :** 14 blocs, températures, ventilateur (simulé pour l'instant).
+- **Plus :** connexion, codes défaut en français, journal des pleins, terminal de lecture, réglages.
 
 ## Construire l'APK
 
-Chaque envoi sur `main` lance GitHub Actions, qui exécute les tests, construit l'APK et le publie dans Releases. Pour le lancer à la main : onglet **Actions > Construire l'APK > Run workflow**.
+Chaque envoi sur `main` lance GitHub Actions, qui exécute les tests, construit l'APK et le publie dans Releases. Pour le lancer à la main : onglet **Actions > Construire l'APK > Run workflow**. La branche `dev` compile sans publier et range les captures d'écran sur la branche `captures`.
 
 Pour garder la même signature d'une version à l'autre, ajoute les secrets `KEYSTORE_BASE64` et `SIGNING_PASSWORD` (alias de clé : `prius`).
 
 ## Organisation
 
-- `core` : protocole ELM327, ISO-TP, PID, calculs de trajet, analyse E85, simulateur et dessin du compteur. Kotlin pur, testé.
-- `app` : écrans Android (Jetpack Compose).
+- `core` : protocole ELM327, ISO-TP, PID, lecture en continu, trajets, E85, G, simulateur et dessin du compteur. Kotlin pur, testé.
+- `app` : Bluetooth, service, stockage et écrans (Jetpack Compose). Un test ouvre chaque écran.
 - `core/src/main/resources/prius2.json` : PID propriétaires Prius 2. `validated: false` signifie « à vérifier sur la voiture ».
 - `tools/preview` : génère les images de `docs/captures` avec le même code que l'app.
 
 ## Sécurité
 
-- Le filtre de commandes (`CommandGuard`) n'accepte que les lectures connues.
-- Ne manipule pas l'app en conduisant.
+- Seules les lectures connues partent vers la voiture (`CommandGuard`). Unique exception : l'effacement des codes défaut, à l'arrêt, moteur éteint, après double confirmation.
+- Le diagnostic et le terminal sont bloqués quand la voiture roule.
 - Projet personnel, sans lien avec Toyota ni Vgate.
 
 Police Saira : licence SIL Open Font License, texte dans `app/src/main/assets/saira-OFL.txt`.

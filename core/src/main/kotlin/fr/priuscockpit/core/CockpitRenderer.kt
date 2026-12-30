@@ -176,7 +176,6 @@ class CockpitRenderer(private val p: Palette) {
         s.arc(x, y, r / 2, 0f, 360f, 1.5f * u, p.faint)
         s.line(x - r, y, x + r, y, 1.5f * u, p.faint)
         s.line(x, y - r, x, y + r, 1.5f * u, p.faint)
-        if (f.gPeak > 0.03) s.arc(x, y, r * (f.gPeak / 0.5).coerceAtMost(1.0).toFloat(), 0f, 360f, 1.5f * u, p.dim.alpha(0.6f))
         val g = f.g
         if (g != null) {
             val k = r / 0.5f / maxOf(1.0, g.total / 0.5).toFloat()

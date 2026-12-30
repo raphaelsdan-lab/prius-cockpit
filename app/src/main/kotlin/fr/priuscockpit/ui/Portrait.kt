@@ -22,6 +22,7 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -79,7 +80,7 @@ fun PortraitApp(model: AppModel) {
                 ) {
                     Box(Modifier.fillMaxWidth().height(3.dp).background(if (on) p.chargeC else Color.Transparent))
                     Icon(painterResource(icon), null, Modifier.size(26.dp), tint = if (on) p.chargeC else p.dimC)
-                    Text(name, color = if (on) p.inkC else p.dimC, fontFamily = Saira, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
+                    Text(name, color = if (on) p.inkC else p.dimC, fontFamily = Saira, fontWeight = FontWeight.Bold, fontSize = with(LocalDensity.current) { 14.dp.toSp() }, maxLines = 1)
                 }
             }
         }
@@ -106,10 +107,10 @@ private fun DashboardPage(model: AppModel) = Page("Prius Cockpit") {
         },
         { model.tab = 4; model.sub = SubPage.CONNECTION }, leading = { Dot(linkColor(model.linkState)) },
     )
-    Gauge(model, full = false, modifier = Modifier.fillMaxWidth().aspectRatio(1.12f))
+    Gauge(model, full = false, modifier = Modifier.fillMaxWidth().aspectRatio(1.18f))
     BigButton("Ouvrir le compteur plein écran", Modifier.fillMaxWidth(), primary = true) { model.chooseLock(ScreenLock.LANDSCAPE) }
     Card {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Meter("Temp. moteur", s.coolant, "°C", 20.0, 110.0, heatColor(s.coolant, 98.0, 104.0), Modifier.weight(1f))
             Meter("Temp. batterie", s.hvTempMax, "°C", 10.0, 55.0, heatColor(s.hvTempMax, 40.0, 45.0), Modifier.weight(1f))
             Meter("Charge", s.soc, "%", 40.0, 80.0, p.chargeC, Modifier.weight(1f))
@@ -147,7 +148,7 @@ private fun Sensor(name: String, unit: String, now: Double?, range: RangeStat, d
 private fun SensorRow(name: String, now: String, min: String, max: String, header: Boolean = false) {
     val p = LocalPalette.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(name, Modifier.weight(2.5f), color = p.dimC, fontSize = 15.sp, lineHeight = 19.sp)
+        Text(name, Modifier.weight(3.1f), color = p.dimC, fontSize = 15.sp, lineHeight = 19.sp)
         listOf(now, min, max).forEachIndexed { i, v ->
             Text(
                 v, Modifier.weight(1f), color = if (header || i > 0) p.dimC else p.inkC, textAlign = TextAlign.End, maxLines = 1,

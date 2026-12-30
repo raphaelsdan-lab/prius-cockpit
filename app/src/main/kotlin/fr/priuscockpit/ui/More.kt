@@ -177,7 +177,7 @@ private fun TerminalPage(model: AppModel) = Page("Terminal", onBack = { model.su
     var text by rememberSaveable { mutableStateOf("") }
     fun send() { model.send(text); text = "" }
     Card("Relevé complet") {
-        Note("Lit tout ce qu'il me faut pour régler l'app sur ta Prius. Contact mis, à l'arrêt, une minute environ. Il ne lit pas le numéro de série de la voiture.")
+        Note("Lit tout ce qu'il faut pour adapter l'app à ta Prius. Contact mis, à l'arrêt, une minute environ. Il ne lit pas le numéro de série de la voiture.")
         BigButton("Lancer le relevé", Modifier.fillMaxWidth(), primary = true, enabled = model.busy == null) { model.fullReport() }
         ToolStatus(model)
         if (model.terminal.isNotEmpty()) BigButton("Partager le texte", Modifier.fillMaxWidth()) { Store.shareText(context, model.terminal.joinToString("\n")) }
@@ -230,7 +230,7 @@ private fun FillsPage(model: AppModel) = Page("Journal des pleins", onBack = { m
         }
         Note("Remplis à ras à chaque fois : c'est ce qui rend la consommation juste. Le mélange de la page Moteur se met à jour tout seul.")
     }
-    for (x in stats.reversed()) Card("${date(x.fill.dateMs, "d MMMM yyyy")}, ${x.fill.km} km") {
+    for (x in stats.reversed()) Card("${date(x.fill.dateMs, "d MMMM yyyy")}, ${"%,d".format(java.util.Locale.FRANCE, x.fill.km)} km") {
         StatRow("E85" to "${x.fill.e85.fmt(1)} L", "SP95-E10" to "${x.fill.sp95.fmt(1)} L", "Conso" to (x.litresPer100?.let { "${it.fmt(1)} L/100" } ?: "--"))
         BigButton("Supprimer ce plein") { model.deleteFill(x.fill) }
     }
