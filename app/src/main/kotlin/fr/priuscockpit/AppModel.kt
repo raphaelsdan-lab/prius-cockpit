@@ -304,7 +304,7 @@ class AppModel(private val app: Application) : SensorEventListener {
                             if (linkState != LinkState.WAITING_CAR) setLink(LinkState.CONNECTING, "Vgate trouvé, dialogue avec la voiture…")
                             l.initialize()
                             adapter = l.adapter
-                            (reader ?: LiveReader(l, android.os.SystemClock::elapsedRealtime, invertCurrent, steeringOn).also { it.prepare() }).also { reader = it }
+                            (reader ?: LiveReader(l, android.os.SystemClock::elapsedRealtime, invertCurrent, steeringOn, ::journal).also { it.prepare() }).also { reader = it }
                         }
                         val s = r.cycle().copy(timeMs = System.currentTimeMillis())
                         if (s.rpm == null && s.speed == null) { reader = null; throw CarSilentException(fr.priuscockpit.core.ElmError.NO_DATA) }
@@ -458,10 +458,27 @@ class AppModel(private val app: Application) : SensorEventListener {
         }
     }
 
+    /** Réponses brutes de la conduite, pour vérifier les formules après coup. Une vingtaine de minutes au plus. */
+    private val raw = ArrayDeque<String>()
+    var rawCount by mutableIntStateOf(0); private set
+    private fun journal(request: String, data: List<Int>) {
+        raw.addLast("${LocalTime.now().format(MILLIS)} $request " + data.joinToString("") { "%02X".format(it) })
+        if (raw.size > 16_000) raw.removeFirst()
+        if (raw.size % 50 == 0 || raw.size < 50) rawCount = raw.size
+    }
+    fun rawText() = "Prius Cockpit ${BuildConfig.VERSION_NAME}, journal de conduite, seuil disques ${padThreshold ?: "-"}\n" + raw.joinToString("\n")
+    fun clearRaw() { raw.clear(); rawCount = 0 }
+
     private fun log(s: String) { terminal += s; while (terminal.size > 500) terminal.removeAt(0) }
     private suspend fun run(l: ElmLink, c: String) {
         log("${LocalTime.now().format(CLOCK)}  > $c")
         log(l.terminal(c))
+    }
+
+    /** Une réponse du calculateur hybride, réassemblée sur une seule ligne. */
+    private suspend fun sample(l: ElmLink, c: String) {
+        val r = l.read("7E2", c)
+        log(if (r is ElmReply.Data) "$c " + r.messages.joinToString(" | ") { m -> m.data.joinToString("") { "%02X".format(it) } } else "$c pas de réponse")
     }
 
     private suspend fun listenTo(l: ElmLink, id: String) {
@@ -480,15 +497,16 @@ class AppModel(private val app: Application) : SensorEventListener {
         log("Prius Cockpit ${BuildConfig.VERSION_NAME}, ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, adaptateur « ${savedName ?: "?"} »")
         for (c in REPORT) run(l, c)
         // Pédales et volant : la personne agit pendant que l'app écoute.
-        busy = "Appuie doucement sur le frein, puis relâche, plusieurs fois"
-        run(l, "ATSH7E2")
-        repeat(8) { run(l, "21C3") }
+        busy = "FREIN : appuie de plus en plus fort, puis relâche, en boucle"
+        delay(3_000)
+        repeat(30) { sample(l, "21C3") }
         listenTo(l, "030")
-        busy = "Tourne un peu le volant, à gauche puis à droite"
+        busy = "VOLANT : tourne à gauche, puis à droite"
+        delay(2_500)
         listenTo(l, "025")
-        busy = "Appuie doucement sur l'accélérateur, levier sur P"
-        run(l, "ATSH7E2")
-        repeat(4) { run(l, "21C4") }
+        busy = "ACCÉLÉRATEUR : appuie doucement puis relâche, en boucle, levier sur P"
+        delay(3_000)
+        repeat(20) { sample(l, "21C4") }
         listenTo(l, "244")
         busy = "Fin du relevé"
         for (id in listOf("022", "023")) listenTo(l, id)
@@ -571,6 +589,7 @@ class AppModel(private val app: Application) : SensorEventListener {
         const val TRIP_END_MS = 180_000L
         const val GIVE_UP_MS = 600_000L
         val CLOCK: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss")
+        val MILLIS: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss.SSS")
         val REPORT = listOf(
             "ATZ", "ATE0", "ATI", "ATRV", "ATL0", "ATS0", "ATH1", "ATSP6", "0100", "ATDP",
             "ATSH7E0", "0100", "0120", "0140", "0101", "0103", "0105", "0106", "0107", "010F", "0142", "010C0D0410",

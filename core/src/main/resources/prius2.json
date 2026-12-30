@@ -1,6 +1,6 @@
 {
  "vehicle": "Toyota Prius 2 (NHW20) 2005",
- "note": "Formules publiées par la communauté pour des Prius 2004-2009. validated=false : à vérifier sur la voiture avant de s'y fier.",
+ "note": "validated=true : cohérent sur la Prius 2005 du propriétaire (relevé du 30/12/2026, à l'arrêt). validated=false : reste à vérifier en roulant ou en freinant.",
  "pids": [
   {
    "id": "hv_soc",
@@ -11,7 +11,7 @@
    "unit": "%",
    "min": 0,
    "max": 100,
-   "validated": false
+   "validated": true
   },
   {
    "id": "hv_current",
@@ -22,7 +22,7 @@
    "unit": "A",
    "min": -200,
    "max": 200,
-   "validated": false
+   "validated": true
   },
   {
    "id": "hv_block_01",
@@ -33,7 +33,7 @@
    "unit": "V",
    "min": 5,
    "max": 25,
-   "validated": false
+   "validated": true
   },
   {
    "id": "hv_block_02",
@@ -44,7 +44,7 @@
    "unit": "V",
    "min": 5,
    "max": 25,
-   "validated": false
+   "validated": true
   },
   {
    "id": "hv_block_03",
@@ -55,7 +55,7 @@
    "unit": "V",
    "min": 5,
    "max": 25,
-   "validated": false
+   "validated": true
   },
   {
    "id": "hv_block_04",
@@ -66,7 +66,7 @@
    "unit": "V",
    "min": 5,
    "max": 25,
-   "validated": false
+   "validated": true
   },
   {
    "id": "hv_block_05",
@@ -77,7 +77,7 @@
    "unit": "V",
    "min": 5,
    "max": 25,
-   "validated": false
+   "validated": true
   },
   {
    "id": "hv_block_06",
@@ -88,7 +88,7 @@
    "unit": "V",
    "min": 5,
    "max": 25,
-   "validated": false
+   "validated": true
   },
   {
    "id": "hv_block_07",
@@ -99,7 +99,7 @@
    "unit": "V",
    "min": 5,
    "max": 25,
-   "validated": false
+   "validated": true
   },
   {
    "id": "hv_block_08",
@@ -110,7 +110,7 @@
    "unit": "V",
    "min": 5,
    "max": 25,
-   "validated": false
+   "validated": true
   },
   {
    "id": "hv_block_09",
@@ -121,7 +121,7 @@
    "unit": "V",
    "min": 5,
    "max": 25,
-   "validated": false
+   "validated": true
   },
   {
    "id": "hv_block_10",
@@ -132,7 +132,7 @@
    "unit": "V",
    "min": 5,
    "max": 25,
-   "validated": false
+   "validated": true
   },
   {
    "id": "hv_block_11",
@@ -143,7 +143,7 @@
    "unit": "V",
    "min": 5,
    "max": 25,
-   "validated": false
+   "validated": true
   },
   {
    "id": "hv_block_12",
@@ -154,7 +154,7 @@
    "unit": "V",
    "min": 5,
    "max": 25,
-   "validated": false
+   "validated": true
   },
   {
    "id": "hv_block_13",
@@ -165,7 +165,7 @@
    "unit": "V",
    "min": 5,
    "max": 25,
-   "validated": false
+   "validated": true
   },
   {
    "id": "hv_block_14",
@@ -176,7 +176,7 @@
    "unit": "V",
    "min": 5,
    "max": 25,
-   "validated": false
+   "validated": true
   },
   {
    "id": "hv_intake",
@@ -187,7 +187,7 @@
    "unit": "°C",
    "min": -40,
    "max": 100,
-   "validated": false
+   "validated": true
   },
   {
    "id": "hv_tb1",
@@ -198,7 +198,7 @@
    "unit": "°C",
    "min": -40,
    "max": 100,
-   "validated": false
+   "validated": true
   },
   {
    "id": "hv_tb2",
@@ -209,7 +209,7 @@
    "unit": "°C",
    "min": -40,
    "max": 100,
-   "validated": false
+   "validated": true
   },
   {
    "id": "hv_tb3",
@@ -220,7 +220,7 @@
    "unit": "°C",
    "min": -40,
    "max": 100,
-   "validated": false
+   "validated": true
   },
   {
    "id": "hv_fan_volts",
@@ -231,7 +231,7 @@
    "unit": "V",
    "min": -26,
    "max": 26,
-   "validated": false
+   "validated": true
   },
   {
    "id": "hv_fan_level",
@@ -242,7 +242,7 @@
    "unit": "",
    "min": 0,
    "max": 6,
-   "validated": false
+   "validated": true
   },
   {
    "id": "regen_nm",
@@ -286,7 +286,7 @@
    "unit": "°C",
    "min": -40,
    "max": 215,
-   "validated": false
+   "validated": true
   },
   {
    "id": "inverter2",
@@ -297,7 +297,7 @@
    "unit": "°C",
    "min": -40,
    "max": 215,
-   "validated": false
+   "validated": true
   },
   {
    "id": "motor2",
@@ -308,7 +308,7 @@
    "unit": "°C",
    "min": -40,
    "max": 215,
-   "validated": false
+   "validated": true
   },
   {
    "id": "motor1",
@@ -319,7 +319,7 @@
    "unit": "°C",
    "min": -40,
    "max": 215,
-   "validated": false
+   "validated": true
   },
   {
    "id": "accelerator",
@@ -331,6 +331,204 @@
    "min": 0,
    "max": 100,
    "validated": false
+  },
+  {
+   "id": "mg2_rpm",
+   "name": "Régime MG2 (lié à la vitesse)",
+   "header": "7E2",
+   "request": "21C3",
+   "formula": "256*A+B-16383",
+   "unit": "tr/min",
+   "min": -16383,
+   "max": 16383,
+   "validated": false
+  },
+  {
+   "id": "mg2_nm",
+   "name": "Couple MG2",
+   "header": "7E2",
+   "request": "21C3",
+   "formula": "(256*C+D)/8-500",
+   "unit": "Nm",
+   "min": -500,
+   "max": 500,
+   "validated": false
+  },
+  {
+   "id": "mg1_rpm",
+   "name": "Régime MG1",
+   "header": "7E2",
+   "request": "21C3",
+   "formula": "256*G+H-16383",
+   "unit": "tr/min",
+   "min": -16383,
+   "max": 16383,
+   "validated": true
+  },
+  {
+   "id": "mg1_nm",
+   "name": "Couple MG1",
+   "header": "7E2",
+   "request": "21C3",
+   "formula": "(256*I+J)/8-500",
+   "unit": "Nm",
+   "min": -300,
+   "max": 300,
+   "validated": true
+  },
+  {
+   "id": "hv_res_01",
+   "name": "Résistance interne bloc 1",
+   "header": "7E3",
+   "request": "21D0",
+   "formula": "P",
+   "unit": "mΩ",
+   "min": 1,
+   "max": 120,
+   "validated": true
+  },
+  {
+   "id": "hv_res_02",
+   "name": "Résistance interne bloc 2",
+   "header": "7E3",
+   "request": "21D0",
+   "formula": "Q",
+   "unit": "mΩ",
+   "min": 1,
+   "max": 120,
+   "validated": true
+  },
+  {
+   "id": "hv_res_03",
+   "name": "Résistance interne bloc 3",
+   "header": "7E3",
+   "request": "21D0",
+   "formula": "R",
+   "unit": "mΩ",
+   "min": 1,
+   "max": 120,
+   "validated": true
+  },
+  {
+   "id": "hv_res_04",
+   "name": "Résistance interne bloc 4",
+   "header": "7E3",
+   "request": "21D0",
+   "formula": "S",
+   "unit": "mΩ",
+   "min": 1,
+   "max": 120,
+   "validated": true
+  },
+  {
+   "id": "hv_res_05",
+   "name": "Résistance interne bloc 5",
+   "header": "7E3",
+   "request": "21D0",
+   "formula": "T",
+   "unit": "mΩ",
+   "min": 1,
+   "max": 120,
+   "validated": true
+  },
+  {
+   "id": "hv_res_06",
+   "name": "Résistance interne bloc 6",
+   "header": "7E3",
+   "request": "21D0",
+   "formula": "U",
+   "unit": "mΩ",
+   "min": 1,
+   "max": 120,
+   "validated": true
+  },
+  {
+   "id": "hv_res_07",
+   "name": "Résistance interne bloc 7",
+   "header": "7E3",
+   "request": "21D0",
+   "formula": "V",
+   "unit": "mΩ",
+   "min": 1,
+   "max": 120,
+   "validated": true
+  },
+  {
+   "id": "hv_res_08",
+   "name": "Résistance interne bloc 8",
+   "header": "7E3",
+   "request": "21D0",
+   "formula": "W",
+   "unit": "mΩ",
+   "min": 1,
+   "max": 120,
+   "validated": true
+  },
+  {
+   "id": "hv_res_09",
+   "name": "Résistance interne bloc 9",
+   "header": "7E3",
+   "request": "21D0",
+   "formula": "X",
+   "unit": "mΩ",
+   "min": 1,
+   "max": 120,
+   "validated": true
+  },
+  {
+   "id": "hv_res_10",
+   "name": "Résistance interne bloc 10",
+   "header": "7E3",
+   "request": "21D0",
+   "formula": "Y",
+   "unit": "mΩ",
+   "min": 1,
+   "max": 120,
+   "validated": true
+  },
+  {
+   "id": "hv_res_11",
+   "name": "Résistance interne bloc 11",
+   "header": "7E3",
+   "request": "21D0",
+   "formula": "Z",
+   "unit": "mΩ",
+   "min": 1,
+   "max": 120,
+   "validated": true
+  },
+  {
+   "id": "hv_res_12",
+   "name": "Résistance interne bloc 12",
+   "header": "7E3",
+   "request": "21D0",
+   "formula": "AA",
+   "unit": "mΩ",
+   "min": 1,
+   "max": 120,
+   "validated": true
+  },
+  {
+   "id": "hv_res_13",
+   "name": "Résistance interne bloc 13",
+   "header": "7E3",
+   "request": "21D0",
+   "formula": "AB",
+   "unit": "mΩ",
+   "min": 1,
+   "max": 120,
+   "validated": true
+  },
+  {
+   "id": "hv_res_14",
+   "name": "Résistance interne bloc 14",
+   "header": "7E3",
+   "request": "21D0",
+   "formula": "AC",
+   "unit": "mΩ",
+   "min": 1,
+   "max": 120,
+   "validated": true
   }
  ]
 }

@@ -69,6 +69,7 @@ class PriusSimulator {
             blocks = List(14) { i -> volts + 0.04 * sin(i * 2.1) - if (i == 9) 0.12 + max(0.0, hv) * 0.008 else 0.0 },
             fanLevel = fan, maf = if (engine) 1.0 + enginePower else 0.0,
             accel = pedal, brakeRegen = regen, brakePads = pads, steering = wheel,
+            resistances = List(14) { if (it == 9) 26.0 else 22.0 + it % 3 },
             driveTemps = listOf(41 + speed / 8, 46 + speed / 6, 38 + speed / 10, 39 + speed / 9),
         )
     }

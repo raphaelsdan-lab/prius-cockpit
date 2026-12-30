@@ -119,6 +119,8 @@ object CommandGuard {
             if (body in safeAt) return true
             return Regex("^(CRA|CF|CM)[0-9A-FX]{3}$|^ST[0-9A-F]{2}$").matches(body)
         }
-        return c.length in 2..14 && c.all { it in "0123456789ABCDEF" } && c.take(2) in readModes
+        // Un chiffre isolé en fin de demande indique à l'adaptateur combien de trames attendre (« 21C36 »).
+        if (c.length % 2 == 1 && c.length < 5) return false
+        return c.length in 2..15 && c.all { it in "0123456789ABCDEF" } && c.take(2) in readModes
     }
 }

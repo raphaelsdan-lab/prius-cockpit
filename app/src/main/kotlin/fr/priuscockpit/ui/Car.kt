@@ -129,6 +129,12 @@ fun BatteryPage(model: AppModel) = Page("Batterie hybride") {
             Note("Le plus bas : bloc ${low + 1} à ${s.blocks[low].fmt(2)} V. Un bloc qui décroche toujours à l'accélération est souvent le premier à fatiguer.")
         }
     }
+    if (s.resistances.isNotEmpty()) Card("Santé des blocs") {
+        val lo = s.resistances.min(); val hi = s.resistances.max()
+        StatRow("Résistance interne" to "${s.resistances.average().fmt()} mΩ", "Mini / maxi" to "${lo.fmt()} / ${hi.fmt()} mΩ")
+        Note(if (hi - lo <= 4) "Les 14 blocs vieillissent au même rythme : bon signe." else "Le bloc ${s.resistances.indexOf(hi) + 1} résiste plus que les autres : à surveiller.", if (hi - lo <= 4) p.regenC else p.warnC)
+        Note("Mesurée par la voiture. Plus elle monte avec le temps, plus la batterie est fatiguée.")
+    }
     Card("Température") {
         Chart(model.hvTempHistory.toList(), 0.0, 60.0, listOf(0, 20, 40), p.engineC, "Température de la batterie sur trois minutes")
         Note("Trois dernières minutes. Au-delà de 40 °C, la batterie s'use plus vite.")

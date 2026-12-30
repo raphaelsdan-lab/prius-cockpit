@@ -78,6 +78,7 @@ class ElmLink(private val io: ElmTransport, private val clock: () -> Long) {
         sent.addLast(clock())
         raw("ATAR", 1_500)
         text.orEmpty().split('\r', '\n').map { it.replace(" ", "").trim('>').uppercase() }
+            .map { it.substringBefore("<") } // l'adaptateur ajoute « <DATA ERROR » aux messages qui ne sont pas des réponses
             .filter { it.startsWith(id) && it.length in 5..19 && it.length % 2 == 1 && it.all { c -> c in "0123456789ABCDEF" } }
             .map { l -> l.drop(3).chunked(2).map { it.toInt(16) } }
     }

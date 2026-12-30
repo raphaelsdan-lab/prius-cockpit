@@ -82,15 +82,18 @@ class CoreTest {
         assertEquals(-10.45, v["hv_current"]!!, 0.011)
         assertEquals(15.14, v["hv_block_14"]!!, 0.011)
     }
-    @Test fun allProprietaryPidsAreFlagged() = assertTrue(ProfileLoader.prius2().none { it.validated })
+    @Test fun unverifiedPidsStayFlagged() {
+        val v = ProfileLoader.prius2().associate { it.id to it.validated }
+        assertTrue(v.getValue("hv_soc")); assertFalse(v.getValue("regen_nm")); assertFalse(v.getValue("master_nm"))
+    }
     @Test fun formulas() {
         assertEquals(14.0, Formula("2+3*4").eval(emptyList())!!, 0.0)
         assertEquals(-3.0, Formula("(A-B)*-1").eval(listOf(5, 2))!!, 0.0)
         assertNull(Formula("AA").eval(listOf(1)))
     }
     @Test fun guardBlocksWrites() {
-        for (c in listOf("010C", "21 CE", "ATZ", "at sh 7e3", "ATCRA7EB", "ATMA", "0902", "ATST32")) assertTrue(c, CommandGuard.isReadOnly(c))
-        for (c in listOf("04", "30810606", "2E1234", "3101", "1101", "27", "ATPP0ESV7A", "ATSH123", "ATCEA", "", "XYZ")) assertFalse(c, CommandGuard.isReadOnly(c))
+        for (c in listOf("010C", "21 CE", "ATZ", "at sh 7e3", "ATCRA7EB", "ATMA", "0902", "ATST32", "21C36")) assertTrue(c, CommandGuard.isReadOnly(c))
+        for (c in listOf("04", "041", "308106061", "30810606", "2E1234", "3101", "1101", "27", "ATPP0ESV7A", "ATSH123", "ATCEA", "", "XYZ")) assertFalse(c, CommandGuard.isReadOnly(c))
     }
 
     private fun s(t: Int, v: Double?, rpm: Double? = 0.0) = VehicleState(t * 1000L, rpm = rpm, speed = v)

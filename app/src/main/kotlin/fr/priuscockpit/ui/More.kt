@@ -133,7 +133,7 @@ private fun bluetoothOn(c: Context) = c.getSystemService(BluetoothManager::class
 
 @Composable
 private fun ToolStatus(model: AppModel) {
-    model.busy?.let { Note("$it…", LocalPalette.current.chargeC) }
+    model.busy?.let { Big(it, LocalPalette.current.warnC, 24) }
     model.toolMessage?.let { Note(it, LocalPalette.current.warnC) }
 }
 
@@ -182,6 +182,14 @@ private fun TerminalPage(model: AppModel) = Page("Terminal", onBack = { model.su
         BigButton("Lancer le relevé", Modifier.fillMaxWidth(), primary = true, enabled = model.busy == null) { model.fullReport() }
         ToolStatus(model)
         if (model.terminal.isNotEmpty()) BigButton("Partager le texte", Modifier.fillMaxWidth()) { Store.shareText(context, model.terminal.joinToString("\n")) }
+    }
+    Card("Journal de conduite") {
+        Note("L'app garde les réponses brutes de la voiture pendant que tu roules. Partage-le après un trajet pour vérifier le frein, la vitesse et la puissance.")
+        Note(if (model.rawCount == 0) "Vide pour l'instant." else "${model.rawCount} lectures gardées.")
+        BigButton("Partager le journal", Modifier.fillMaxWidth(), enabled = model.rawCount > 0, primary = true) {
+            Store.shareFile(context, "journal-prius-${date(System.currentTimeMillis(), "yyyy-MM-dd-HHmm")}.txt", model.rawText(), "text/plain")
+        }
+        if (model.rawCount > 0) BigButton("Vider le journal", Modifier.fillMaxWidth()) { model.clearRaw() }
     }
     Card("Commande manuelle") {
         OutlinedTextField(

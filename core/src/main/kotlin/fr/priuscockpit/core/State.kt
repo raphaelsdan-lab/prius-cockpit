@@ -31,12 +31,16 @@ data class VehicleState(
     val brakePads: Double? = null,
     /** Angle du volant en degrés, positif vers la droite. */
     val steering: Double? = null,
+    /** Puissance réelle du moteur thermique en kW, déduite du couple de MG1. */
+    val engineKw: Double? = null,
+    /** Résistance interne de chacun des 14 blocs, en milliohms. */
+    val resistances: List<Double> = emptyList(),
     /** Températures : moteur électrique 1, 2, onduleur 1, 2. */
     val driveTemps: List<Double> = emptyList(),
 ) {
     val mode: DriveMode
         get() = when {
-            (hvPower ?: 0.0) < -1.5 && (speed ?: 0.0) > 3 && (load ?: 0.0) < 15 -> DriveMode.REGEN
+            (hvPower ?: 0.0) < -1.5 && (speed ?: 0.0) > 3 && (if (engineKw != null) engineKw < 2 else (load ?: 0.0) < 15) -> DriveMode.REGEN
             (rpm ?: 0.0) > 0 -> DriveMode.ENGINE
             (speed ?: 0.0) > 0 -> DriveMode.EV
             else -> DriveMode.STOP
@@ -90,8 +94,8 @@ class ZoneTracker(private val enterKw: Double = 20.0, private val leaveKw: Doubl
     var totalKw = 0.0; private set
 
     fun update(s: VehicleState): DriveZone {
-        val engineKw = (s.load ?: 0.0) / 100 * (s.rpm ?: 0.0) / 5000 * 57
-        totalKw = engineKw + maxOf(s.hvPower ?: 0.0, 0.0)
+        val engine = s.engineKw ?: ((s.load ?: 0.0) / 100 * (s.rpm ?: 0.0) / 5000 * 57)
+        totalKw = maxOf(engine, 0.0) + maxOf(s.hvPower ?: 0.0, 0.0)
         power = totalKw >= if (power) leaveKw else enterKw
         return when {
             s.mode == DriveMode.REGEN || (s.brakeRegen ?: 0.0) >= 12 && (s.speed ?: 0.0) > 3 -> DriveZone.CHARGE
