@@ -104,7 +104,7 @@ class CockpitRenderer(private val p: Palette) {
         val colW = min(cx - r * 1.2f - left, 190 * u)
         readout(s, u, left, 130 * u, colW, "TEMP. MOTEUR", st.coolant, "°C", 20.0, 110.0, if ((st.coolant ?: 90.0) < 60) p.charge else heat(st.coolant, 98.0, 104.0), ease(f.motion.boot))
         readout(s, u, left, 243 * u, colW, "TEMP. BATTERIE", st.hvTempMax, "°C", 10.0, 55.0, heat(st.hvTempMax, 40.0, 45.0), ease(f.motion.boot))
-        readout(s, u, left, 356 * u, colW, "CHARGE BATTERIE", st.usableCharge, "%", 0.0, 100.0, if ((st.soc ?: 60.0) < 45) p.warn else p.charge, ease(f.motion.boot))
+        readout(s, u, left, 356 * u, colW, "CHARGE BATTERIE", st.soc, "%", 40.0, 80.0, barsColor(st.chargeBars), ease(f.motion.boot), st.chargeBars ?: 0)
 
         val colR = min(colW, 176 * u); val mid = right - colR / 2
         gMeter(s, u, f, mid, 112 * u, 60 * u)
@@ -127,6 +127,14 @@ class CockpitRenderer(private val p: Palette) {
     /** Cadran seul, centré dans un carré. */
     fun square(s: Surface2D, f: CockpitFrame) =
         gauge(s, f, s.width / 2, s.height * 0.55f, min(s.width, s.height) * 0.425f)
+
+    private fun barsColor(n: Int?) = if (n == null) p.dim else if (n <= 2) p.warn else if (n >= 7) p.regen else p.charge
+
+    /** Les 8 crans de l'écran Toyota. */
+    private fun bars(s: Surface2D, u: Float, x: Float, y: Float, w: Float, n: Int, boot: Float) {
+        val gap = 3 * u; val one = (w - 7 * gap) / 8
+        for (i in 0 until 8) s.box(x + i * (one + gap), y, one, 9 * u, 2.5f * u, if (i < n * boot) barsColor(n) else p.faint)
+    }
 
     private fun heat(v: Double?, warn: Double, alarm: Double) = when {
         v == null -> p.dim; v >= alarm -> p.alarm; v >= warn -> p.warn; else -> p.regen
@@ -311,10 +319,11 @@ class CockpitRenderer(private val p: Palette) {
         s.text("VOLANT", x, 387 * u, 13 * u, p.dim)
     }
 
-    private fun readout(s: Surface2D, u: Float, x: Float, y: Float, w: Float, label: String, value: Double?, unit: String, lo: Double, hi: Double, color: Int, boot: Float) {
+    private fun readout(s: Surface2D, u: Float, x: Float, y: Float, w: Float, label: String, value: Double?, unit: String, lo: Double, hi: Double, color: Int, boot: Float, cells: Int = -1) {
         s.text(label, x, y - 43 * u, 15 * u, p.dim, Align.LEFT)
         val alerting = color == p.alarm || color == p.warn
         s.text("${value?.roundToInt() ?: "--"} $unit", x, y, 44 * u, if (value == null) p.dim else if (alerting) color else p.ink, Align.LEFT, true)
+        if (cells >= 0) { bars(s, u, x, y + 11 * u, w, cells, boot); return }
         val by = y + 12 * u; val bh = 6 * u
         s.box(x, by, w, bh, bh / 2, p.faint)
         if (value != null) {

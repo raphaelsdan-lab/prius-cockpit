@@ -136,6 +136,21 @@ fun Meter(label: String, value: Double?, unit: String, lo: Double, hi: Double, c
     }
 }
 
+/** Charge réelle et crans de l'écran Toyota. */
+@Composable
+fun ChargeMeter(soc: Double?, bars: Int?, modifier: Modifier = Modifier) {
+    val p = LocalPalette.current
+    val n = bars ?: 0
+    val c by animateColorAsState(if (n <= 2) p.warnC else if (n >= 7) p.regenC else p.chargeC, motion(450), label = "crans")
+    Column(modifier.semantics(mergeDescendants = true) { contentDescription = "$n crans sur 8" }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Charge", color = p.dimC, fontSize = 14.sp, maxLines = 1)
+        Big("${soc.fmt()} %", if (soc == null) p.dimC else p.inkC, 26)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            for (i in 0 until 8) Box(Modifier.weight(1f).height(8.dp).background(if (i < n) c else p.lineC, RoundedCornerShape(2.dp)))
+        }
+    }
+}
+
 @Composable
 fun Bar(fraction: Float, color: Color, modifier: Modifier = Modifier, track: Color = LocalPalette.current.lineC) {
     val f by animateFloatAsState(fraction.coerceIn(0f, 1f), motion(450), label = "barre")

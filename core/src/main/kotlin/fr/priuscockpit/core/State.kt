@@ -22,6 +22,8 @@ data class VehicleState(
     val hvTemps: List<Double> = emptyList(),
     val blocks: List<Double> = emptyList(),
     val fanLevel: Int? = null,
+    /** Nombre de crans (1 à 8) de l'icône batterie, comme sur l'écran de la Prius. */
+    val chargeBars: Int? = null,
     /** Débit d'air du moteur, en g/s. */
     val maf: Double? = null,
     /** Pédale d'accélérateur, 0 à 100 %. */
@@ -45,11 +47,6 @@ data class VehicleState(
             (speed ?: 0.0) > 0 -> DriveMode.EV
             else -> DriveMode.STOP
         }
-    /**
-     * Charge utilisable, comme sur l'écran de la Prius : 0 % = 40 % réels, 100 % = 80 % réels.
-     * La voiture ne sort jamais volontairement de cette plage.
-     */
-    val usableCharge: Double? get() = soc?.let { ((it - 40) / 40 * 100).coerceIn(0.0, 100.0) }
     /** Force de freinage demandée, en % du maximum que le capteur de la voiture sait mesurer. */
     val brakePercent: Double?
         get() = if (brakeRegen == null || brakePads == null) null else ((brakeRegen + brakePads) / BRAKE_FULL * 100).coerceAtMost(100.0)
@@ -108,6 +105,27 @@ class ZoneTracker(private val enterKw: Double = 20.0, private val leaveKw: Doubl
             power -> DriveZone.POWER
             else -> DriveZone.ECO
         }
+    }
+}
+
+/**
+ * Convertit la charge réelle en crans de l'écran Toyota. L'échelle n'est pas régulière (le 6e cran est le plus large)
+ * et le passage se fait à des charges différentes en montant et en descendant.
+ * Seuils estimés d'après des relevés de propriétaires et de cette voiture : à confirmer avec le message 529.
+ */
+class ChargeBars {
+    private var bars = 0
+
+    fun update(soc: Double): Int {
+        val up = STEPS.count { (mid, half) -> soc >= mid + half } + 1
+        val down = STEPS.count { (mid, half) -> soc >= mid - half } + 1
+        bars = if (bars == 0) STEPS.count { soc >= it.first } + 1 else bars.coerceIn(up, down)
+        return bars
+    }
+
+    private companion object {
+        /** Milieu et demi-écart du passage aux crans 2 à 8, en % de charge réelle. */
+        val STEPS = listOf(42.0 to 0.5, 45.0 to 0.5, 50.0 to 0.5, 52.0 to 0.5, 55.0 to 1.0, 65.0 to 1.5, 74.0 to 1.5)
     }
 }
 

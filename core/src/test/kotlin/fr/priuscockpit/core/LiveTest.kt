@@ -70,6 +70,7 @@ private class FakeCar(val batching: Boolean = true, val hvEcu: Boolean = true) :
     /** Volant à 30 degrés vers la droite : -20 pas sur 12 bits. */
     override suspend fun listen(command: String, ms: Long): String {
         log += command; now += ms + 60
+        if ("529" in log[log.size - 2]) return "52928000005\r>"
         return "025 0F EC 00 00\r0250FEC00002000A4\rSTOPPED\r>"
     }
 
@@ -249,8 +250,11 @@ class LiveTest {
         val e = GForceEstimator(samples = 30)
         repeat(100) { i -> assertNull(e.add(if (i % 2 == 0) 3.0 else -3.0, 9.3, 0.0, 0.02, true)) }
     }
-    @Test fun usableChargeMatchesPriusScreen() {
-        assertEquals(27.5, VehicleState(0, soc = 51.0).usableCharge!!, 0.001); assertEquals(0.0, VehicleState(0, soc = 38.0).usableCharge!!, 0.0)
+    @Test fun chargeBarsFollowToyotaScreen() {
+        assertEquals(5, ChargeBars().update(52.5)); assertEquals(6, ChargeBars().update(60.0)); assertEquals(1, ChargeBars().update(40.0)); assertEquals(8, ChargeBars().update(80.0))
+        val b = ChargeBars(); b.update(60.0)
+        assertEquals(6, b.update(66.0)); assertEquals(7, b.update(66.5)); assertEquals(7, b.update(64.0)); assertEquals(6, b.update(63.0))
+        assertEquals(3, b.update(49.0))
     }
     @Test fun glideMovesContinuously() {
         val g = Glide(); g.step(0.0, 0.016); repeat(25) { g.step(0.0, 0.016) }

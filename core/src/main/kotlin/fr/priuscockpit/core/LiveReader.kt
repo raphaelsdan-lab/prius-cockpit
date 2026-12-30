@@ -60,6 +60,18 @@ class LiveReader(
     var turbo = false
 
     private val wheel = Task(0) { steering() }
+    private val bars = ChargeBars()
+    /** Code brut du nombre de crans que la voiture envoie à son écran. Null tant qu'il n'a pas été lu. */
+    var screenCode: Int? = null; private set
+    private var screenAt = -60_000L
+
+    /** Ce message ne passe que toutes les 0,6 s : on ne l'écoute qu'à l'arrêt, pour ne pas figer le compteur en roulant. */
+    private suspend fun screen() {
+        screenAt = clock()
+        val m = link.listen("529", 750).lastOrNull { it.size >= 4 } ?: return
+        onRaw("529", m)
+        screenCode = m[3] and 7
+    }
 
     /** Un tour de lecture : la conduite, puis au plus une autre demande, la plus en retard. */
     suspend fun cycle(): VehicleState {
@@ -70,6 +82,7 @@ class LiveReader(
             attempt(wheel)
             if (wheel.fails < 3) wheel.next = clock() + if ((value("mg2_rpm", 1_500) ?: 0.0).let { kotlin.math.abs(it) } < 900) 120 else 500
         }
+        if (!turbo && value("mg2_rpm", 1_500)?.let { kotlin.math.abs(it) < 15 } == true && clock() - screenAt > 20_000) screen()
         if (!turbo && ++round % 2 == 0) {
             val now = clock()
             tasks.filter { it.next <= now }.minByOrNull { it.next }?.let { attempt(it) }
@@ -172,6 +185,7 @@ class LiveReader(
             resistances = (1..14).mapNotNull { e("hv_res_%02d".format(it), 120_000) }.takeIf { it.size == 14 }.orEmpty(),
             hvTemps = (1..3).mapNotNull { e("hv_tb$it", 40_000) },
             blocks = blocks,
+            chargeBars = e("hv_soc", 10_000)?.let(bars::update),
             fanLevel = e("hv_fan_level", 40_000)?.toInt(),
             accel = e("accelerator", 2_500),
             brakeRegen = regen,

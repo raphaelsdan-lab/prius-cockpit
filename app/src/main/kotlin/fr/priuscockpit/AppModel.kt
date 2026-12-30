@@ -128,6 +128,8 @@ class AppModel(private val app: Application) : SensorEventListener {
     var state by mutableStateOf(VehicleState(0)); private set
     var linkState by mutableStateOf(LinkState.DEMO); private set
     var linkMessage by mutableStateOf(""); private set
+    /** Code de l'icône batterie envoyé par la voiture à son écran, pour vérification. */
+    var screenCode by mutableStateOf<Int?>(null); private set
     var stats by mutableStateOf(LinkStats()); private set
     var adapter by mutableStateOf(""); private set
     var overheat by mutableStateOf(false); private set
@@ -315,6 +317,7 @@ class AppModel(private val app: Application) : SensorEventListener {
                         last = s.timeMs
                         r.turbo = launchPhase == LaunchPhase.ARMED || launchPhase == LaunchPhase.RUNNING
                         stats = l.stats
+                        screenCode = r.screenCode
                     } catch (e: CarSilentException) {
                         setLink(LinkState.WAITING_CAR, "${e.error.message}.")
                         state = VehicleState(System.currentTimeMillis())
