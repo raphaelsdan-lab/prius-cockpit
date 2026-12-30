@@ -33,12 +33,13 @@ jobs:
           echo "SIGNING_KEYSTORE=$RUNNER_TEMP/prius.jks" >> "$GITHUB_ENV"
       - name: Tests
         run: ./gradlew :core:test :app:testDebugUnitTest
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: captures
-          path: app/build/captures
-          if-no-files-found: ignore
+      - name: Ranger les captures d'écran sur la branche « captures »
+        if: always() && github.ref == 'refs/heads/dev'
+        run: |
+          cd app/build/captures || exit 0
+          git init -qb captures && git add . 
+          git -c user.name=github-actions -c user.email=actions@github.com commit -qm "Captures de $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" captures
       - name: APK
         run: |
           ./gradlew :app:assembleRelease
