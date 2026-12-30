@@ -19,14 +19,15 @@ Si une mise à jour est refusée pour « conflit de signature », désinstalle l
 1. Contact coupé, branche le Vgate sur la prise sous le tableau de bord.
 2. Appuie deux fois sur POWER sans toucher au frein (contact mis, sans READY).
 3. Dans l'app : **Plus > Connexion > Chercher mon Vgate**. Ne l'associe pas dans les réglages Bluetooth du téléphone.
-4. **Plus > Terminal > Lancer le relevé**, puis **Partager le texte** pour valider les capteurs de ta voiture.
+4. **Plus > Terminal > Lancer le relevé**, suis les consignes affichées, puis **Partager le texte** pour valider les capteurs de ta voiture.
 
 L'app se déconnecte seule après 10 minutes sans réponse de la voiture, pour ne pas garder l'adaptateur éveillé.
 
 ## Contenu
 
-- **Paysage :** compteur avec zones CHARGE, ÉCO et POWER, G, consommation instantanée et températures. Touche l'écran pour les boutons (menus, blocage, nuit, HUD).
+- **Paysage :** compteur avec zones CHARGE, ÉCO et POWER, G, pédales, volant et températures. Touche l'écran pour les boutons (menus, blocage, nuit, HUD).
 - **Launch control :** reconnu à l'arrêt quand le moteur est maintenu en régime (frein + accélérateur), puis chrono 0 à 50 et 0 à 100. L'app observe, elle ne commande rien.
+- **Pédales et volant :** gaz, frein (part électrique en bleu, disques en rouge, d'après les couples mesurés par la voiture) et angle du volant, en direct et en courbes.
 - **Compteur :** état de la connexion et tous les capteurs avec min et max.
 - **Trajets :** statistiques sans les arrêts, part électrique, chronos, historique, courbes et export CSV.
 - **Moteur :** suivi E85, consommation, batterie 12 V.

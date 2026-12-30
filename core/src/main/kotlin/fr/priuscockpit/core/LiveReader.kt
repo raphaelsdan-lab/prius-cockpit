@@ -45,7 +45,7 @@ class LiveReader(private val link: ElmLink, private val clock: () -> Long, priva
         )
         pedals = tasks.take(2)
         tasks = tasks.drop(2)
-        steer = if (withSteering) Task(400) { steering() } else null
+        steer = if (withSteering) Task(600) { steering() } else null
     }
 
     /** Pendant un départ chronométré : ne lit que la conduite, pour chronométrer plus finement. */

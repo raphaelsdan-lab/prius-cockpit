@@ -202,7 +202,7 @@ class CockpitRenderer(private val p: Palette) {
         // Vitesse et mode
         s.text(f.state.speed?.let { "${f.speed.roundToInt()}" } ?: "--", cx, cy + r * 0.19f, r * 0.64f, p.ink, Align.CENTER, true)
         val go = f.launch == LaunchPhase.RUNNING && m.phaseTime < 0.9f
-        s.text(if (go) "GO !" else "km/h", cx, cy + r * 0.36f, r * if (go) 0.19f else 0.125f, if (go) p.regen else p.dim, Align.CENTER, go)
+        s.text(if (go) "GO !" else "km/h", cx, cy + r * if (go) 0.395f else 0.36f, r * if (go) 0.19f else 0.125f, if (go) p.regen else p.dim, Align.CENTER, go)
         val pw = r * 0.82f; val ph = r * 0.2f; val py = cy + r * 0.46f
         s.box(cx - pw / 2, py, pw, ph, ph / 2, color.alpha(0.20f))
         val label = if (f.launch == LaunchPhase.RUNNING) "%.1f s".format(java.util.Locale.FRANCE, f.launchElapsed) else zone.label

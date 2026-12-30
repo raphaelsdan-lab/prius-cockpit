@@ -59,7 +59,7 @@ fun main(a: Array<String>) {
     save("cockpit-nuit", 1852, 842) { CockpitRenderer(Palette.NIGHT).landscape(it, eng) }
     // Launch control, image par image
     val clock = MotionClock(); val launch = LaunchTracker(); val demo = PriusSimulator(); val z = ZoneTracker()
-    for (i in 0..300) { demo.step(0.1, i * 100L) }
+    for (i in 0..320) { demo.step(0.1, i * 100L) }
     demo.startLaunch()
     val shots = mapOf(3.6 to "launch-attente", 5.3 to "launch-pret", 6.0 to "launch-depart", 11.0 to "launch-course", 17.3 to "launch-resultat")
     for (i in 1..1100) {

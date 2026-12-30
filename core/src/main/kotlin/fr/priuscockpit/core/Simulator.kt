@@ -26,14 +26,14 @@ class PriusSimulator {
     fun step(dt: Double, timeMs: Long): VehicleState {
         t += dt; sinceSwitch += dt
         val v = if (launch >= 0) launchSpeed(dt) else profile(t % route.last().first)
-        val holding = launch >= STOP + 0.4 && launch < GO
+        val holding = launch >= stopAt + 0.4 && launch < goAt
         val accel = (v - speed) / 3.6 / max(dt, 1e-3)
         speed = v
         val ms = v / 3.6
         g = GVector(accel / 9.81, if (v > 15) 0.22 * sin(t * 0.35) * min(1.0, 60 / v) else 0.0)
         val demand = (1400 * accel * ms + 0.5 * 1.2 * 0.58 * ms * ms * ms + 1400 * 9.81 * 0.010 * ms) / 1000 + 0.4
 
-        val want = launch >= STOP || demand > 11 || soc < 46 || v > 66 || (coolant < 45 && v > 5)
+        val want = launch >= stopAt || demand > 11 || soc < 46 || v > 66 || (coolant < 45 && v > 5)
         if (want != engine && (sinceSwitch > 2.5 || want)) { engine = want; sinceSwitch = 0.0 }
         val enginePower = if (engine) (demand + (60 - soc).coerceIn(-4.0, 3.0)).coerceIn(2.0, 57.0) else 0.0
         val targetRpm = if (holding) 2500.0 else if (engine) 1150 + enginePower * 62 else 0.0
@@ -53,7 +53,7 @@ class PriusSimulator {
         val fade = ((v - 6) / 8).coerceIn(0.0, 1.0)
         val regen = minOf(braking, 160.0, 19 * 9549 / mg2) * fade
         val pads = if (holding) 300.0 else braking - regen
-        val pedal = if (launch >= STOP + 0.4) 100.0 else if (accel < -0.25) 0.0 else (max(0.0, demand) / 50 * 100).coerceAtMost(100.0)
+        val pedal = if (launch >= stopAt + 0.4) 100.0 else if (accel < -0.25) 0.0 else (max(0.0, demand) / 50 * 100).coerceAtMost(100.0)
         val wheel = if (v > 15) Math.toDegrees(g.lat * 9.81 * 2.7 * 15 / (ms * ms)).coerceIn(-300.0, 300.0) else 0.0
 
         val volts = 15.6 + (soc - 58) * 0.012 - hv * 0.055
@@ -76,21 +76,20 @@ class PriusSimulator {
     private var launch = -1.0
 
     /** Rejoue un départ frein + accélérateur : arrêt, maintien vers 2 500 tr/min, puis pleine puissance. */
-    fun startLaunch() { launch = 0.0; launchFrom = speed; coolant = max(coolant, 82.0) }
+    fun startLaunch() { launch = 0.0; launchFrom = speed; stopAt = max(2.0, speed / 24); goAt = stopAt + 3.6; coolant = max(coolant, 82.0) }
     private var launchFrom = 0.0
+    private var stopAt = 2.0; private var goAt = 5.6
 
     private fun launchSpeed(dt: Double): Double {
         launch += dt
         val v = when {
-            launch < STOP -> launchFrom * (1 - launch / STOP)
-            launch < GO -> 0.0
-            else -> 118 * (1 - exp(-(launch - GO) / 5.8))
+            launch < stopAt -> launchFrom * (1 - launch / stopAt)
+            launch < goAt -> 0.0
+            else -> 118 * (1 - exp(-(launch - goAt) / 5.8))
         }
         if (v >= 108) { launch = -1.0; t = 160.0 } // on reprend la route à la même vitesse
         return v
     }
-
-    private companion object { const val STOP = 2.0; const val GO = 5.6 }
 
     private fun profile(x: Double): Double {
         val i = route.indexOfLast { it.first <= x }.coerceIn(0, route.size - 2)
