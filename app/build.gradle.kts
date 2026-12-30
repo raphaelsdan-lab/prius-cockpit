@@ -54,5 +54,7 @@ dependencies {
 
 tasks.withType<Test>().configureEach {
     maxHeapSize = "2g"
+    systemProperty("robolectric.dependency.repo.id", "central-mirror")
+    systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
     systemProperty("captures", layout.buildDirectory.dir("captures").get().asFile.path)
 }

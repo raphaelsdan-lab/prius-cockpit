@@ -34,7 +34,9 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/prius.jks"
           echo "SIGNING_KEYSTORE=$RUNNER_TEMP/prius.jks" >> "$GITHUB_ENV"
       - name: Tests
-        run: ./gradlew :core:test :app:testDebugUnitTest
+        run: |
+          for essai in 1 2 3; do ./gradlew :app:dependencies --configuration debugUnitTestRuntimeClasspath -q > /dev/null && break; sleep 20; done
+          ./gradlew :core:test :app:testDebugUnitTest
       - name: Ranger les captures d'écran sur la branche « captures »
         if: always() && github.ref == 'refs/heads/dev'
         run: |
