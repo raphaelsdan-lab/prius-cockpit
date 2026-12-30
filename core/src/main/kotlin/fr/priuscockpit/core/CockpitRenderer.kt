@@ -31,18 +31,19 @@ data class CockpitFrame(
     val rpm: Float,
     val speed: Float,
     val power: Float,
+    val zone: DriveZone = DriveZone.READY,
     val alert: String? = null,
     val demo: Boolean = false,
 )
 
 data class Palette(
     val ink: Int, val dim: Int, val faint: Int,
-    val ev: Int, val engine: Int, val regen: Int, val warn: Int, val alarm: Int,
+    val charge: Int, val ev: Int, val engine: Int, val regen: Int, val warn: Int, val alarm: Int,
 ) {
     companion object {
-        val DAY = Palette(0xFFF4F8FB.toInt(), 0xFF9DB0BD.toInt(), 0xFF22303A.toInt(), 0xFF19D3F5.toInt(), 0xFFFF7A1A.toInt(), 0xFF35E07B.toInt(), 0xFFFFC233.toInt(), 0xFFFF3B47.toInt())
+        val DAY = Palette(0xFFF4F8FB.toInt(), 0xFF9DB0BD.toInt(), 0xFF22303A.toInt(), 0xFF3D8BFF.toInt(), 0xFF19D3F5.toInt(), 0xFFFF7A1A.toInt(), 0xFF35E07B.toInt(), 0xFFFFC233.toInt(), 0xFFFF3B47.toInt())
         /** Nuit : même lecture, luminosité réduite. */
-        val NIGHT = Palette(0xFFB9C2C8.toInt(), 0xFF6F7F8A.toInt(), 0xFF172128.toInt(), 0xFF128FA6.toInt(), 0xFFB8550F.toInt(), 0xFF249A55.toInt(), 0xFFB98A20.toInt(), 0xFFD0323C.toInt())
+        val NIGHT = Palette(0xFFB9C2C8.toInt(), 0xFF6F7F8A.toInt(), 0xFF172128.toInt(), 0xFF2A62B5.toInt(), 0xFF128FA6.toInt(), 0xFFB8550F.toInt(), 0xFF249A55.toInt(), 0xFFB98A20.toInt(), 0xFFD0323C.toInt())
     }
 }
 
@@ -64,8 +65,8 @@ class CockpitRenderer(private val p: Palette) {
         const val KW_TO_HP = 1.35962
     }
 
-    fun modeColor(m: DriveMode) = when (m) {
-        DriveMode.EV -> p.ev; DriveMode.ENGINE -> p.engine; DriveMode.REGEN -> p.regen; DriveMode.STOP -> p.dim
+    fun zoneColor(z: DriveZone) = when (z) {
+        DriveZone.CHARGE -> p.charge; DriveZone.ECO -> p.regen; DriveZone.POWER -> p.engine; DriveZone.READY -> p.dim
     }
 
     /** Cockpit plein écran : l'essentiel seulement. Le reste est dans les pages en portrait. */
@@ -80,9 +81,9 @@ class CockpitRenderer(private val p: Palette) {
         val top = 178 * u; val bottom = 312 * u
         readout(s, u, left, top, colW, false, "TEMP. MOTEUR", st.coolant, "°C", 20.0, 110.0, if ((st.coolant ?: 90.0) < 60) p.ev else heat(st.coolant, 98.0, 104.0))
         readout(s, u, left, bottom, colW, false, "TEMP. BATTERIE", st.hvTempMax, "°C", 10.0, 55.0, heat(st.hvTempMax, 40.0, 45.0))
-        readout(s, u, right, top, colW, true, "CHARGE BATTERIE", st.soc, "%", 40.0, 80.0, if ((st.soc ?: 60.0) < 45) p.warn else p.ev)
+        readout(s, u, right, top, colW, true, "CHARGE BATTERIE", st.soc, "%", 40.0, 80.0, if ((st.soc ?: 60.0) < 45) p.warn else p.charge)
         val hp = if (st.hvPower == null) null else f.power * KW_TO_HP
-        readout(s, u, right, bottom, colW, true, if (f.power < -1) "RECHARGE" else "PUISSANCE ÉLEC.", hp?.let { abs(it) }, "ch", 0.0, MAX_KW * KW_TO_HP, if (f.power < 0) p.regen else p.engine)
+        readout(s, u, right, bottom, colW, true, if (f.power < -1) "RECHARGE" else "PUISSANCE ÉLEC.", hp?.let { abs(it) }, "ch", 0.0, MAX_KW * KW_TO_HP, if (f.power < 0) p.charge else p.engine)
 
         if (f.alert != null) {
             val bw = min(w * 0.6f, 430 * u)
@@ -101,7 +102,7 @@ class CockpitRenderer(private val p: Palette) {
     }
 
     private fun gauge(s: Surface2D, f: CockpitFrame, cx: Float, cy: Float, r: Float) {
-        val mode = f.state.mode; val color = modeColor(mode)
+        val zone = f.zone; val color = zoneColor(zone)
         val over = f.rpm >= RED_FROM
         s.glow(cx, cy, r * 1.02f, (if (over) p.alarm else color).alpha(0.22f))
 
@@ -121,7 +122,7 @@ class CockpitRenderer(private val p: Palette) {
         // Progression : dégradé par segments, halo et pointe
         val end = SWEEP * (f.rpm / MAX_RPM).coerceIn(0f, 1f)
         if (end > 0.5f) {
-            val hot = if (over) p.alarm else p.engine
+            val hot = if (over) p.alarm else color
             s.arc(cx, cy, rb, START, end, band * 2.1f, hot.alpha(0.10f))
             s.arc(cx, cy, rb, START, end, band * 1.5f, hot.alpha(0.16f))
             var a = 0f
@@ -139,8 +140,10 @@ class CockpitRenderer(private val p: Palette) {
         s.text("km/h", cx, cy + r * 0.36f, r * 0.125f, p.dim)
         val pw = r * 0.82f; val ph = r * 0.2f; val py = cy + r * 0.46f
         s.box(cx - pw / 2, py, pw, ph, ph / 2, color.alpha(0.20f))
-        s.text(mode.label, cx, py + ph * 0.72f, r * 0.14f, if (mode == DriveMode.STOP) p.ink else color, Align.CENTER, true)
-        s.text(f.state.rpm?.let { "${(f.rpm / 10).roundToInt() * 10} tr/min" } ?: "-- tr/min", cx, cy - r * 0.40f, r * 0.115f, p.dim)
+        s.text(zone.label, cx, py + ph * 0.72f, r * 0.14f, if (zone == DriveZone.READY) p.ink else color, Align.CENTER, true)
+        if (f.state.mode == DriveMode.EV || (f.state.mode == DriveMode.REGEN && f.state.rpm == 0.0))
+            s.text("EV", cx, cy - r * 0.39f, r * 0.15f, p.regen, Align.CENTER, true)
+        else s.text(f.state.rpm?.let { "${(f.rpm / 10).roundToInt() * 10} tr/min" } ?: "-- tr/min", cx, cy - r * 0.40f, r * 0.115f, p.dim)
     }
 
     private fun readout(

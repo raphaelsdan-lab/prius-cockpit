@@ -131,7 +131,7 @@ fun Gauge(model: AppModel, full: Boolean, modifier: Modifier = Modifier) {
         frame // relit l'horloge : force le dessin à chaque image
         val f = CockpitFrame(
             model.state, rpm.value.toFloat(), speed.value.toFloat(), power.value.toFloat(),
-            model.alert, demo = true,
+            model.zone, model.alert, demo = true,
         )
         drawIntoCanvas {
             surface.canvas = it.nativeCanvas

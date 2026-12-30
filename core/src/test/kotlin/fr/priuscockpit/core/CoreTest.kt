@@ -172,6 +172,20 @@ class CoreTest {
         for (i in 1..600) y = sim.step(0.1, 900_000L + i * 100)
         assertTrue(y.hvTempMax!! > 42)
     }
+    @Test fun zones() {
+        val z = ZoneTracker()
+        fun x(kw: Double, v: Double = 50.0) = VehicleState(0, rpm = 0.0, speed = v, load = 0.0, hvPower = kw)
+        assertEquals(DriveZone.READY, z.update(x(0.0, 0.0)))
+        assertEquals(DriveZone.CHARGE, z.update(x(-8.0)))
+        assertEquals(DriveZone.ECO, z.update(x(17.0)))
+        assertEquals(DriveZone.POWER, z.update(x(21.0)))
+        assertEquals(DriveZone.POWER, z.update(x(17.0))) // reste stable entre les deux seuils
+        assertEquals(DriveZone.ECO, z.update(x(14.0)))
+        val sim = PriusSimulator(); val t = ZoneTracker()
+        val seen = (0..2340).map { t.update(sim.step(0.1, it * 100L)) }
+        println(seen.groupingBy { it }.eachCount())
+        assertEquals(DriveZone.entries.toSet(), seen.toSet())
+    }
     @Test fun smootherConverges() {
         val s = Smoother(0.1); repeat(120) { s.step(100.0, 1 / 60.0) }
         assertEquals(100.0, s.value, 0.01)

@@ -11,11 +11,13 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import fr.priuscockpit.core.AlertGate
 import fr.priuscockpit.core.AlertLevel
+import fr.priuscockpit.core.DriveZone
 import fr.priuscockpit.core.FuelTrimMonitor
 import fr.priuscockpit.core.PriusSimulator
 import fr.priuscockpit.core.TripRecorder
 import fr.priuscockpit.core.TripSummary
 import fr.priuscockpit.core.VehicleState
+import fr.priuscockpit.core.ZoneTracker
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -30,10 +32,12 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     private val sim = PriusSimulator()
     private val gate = AlertGate()
     private var fuel = FuelTrimMonitor()
+    private val zones = ZoneTracker()
     private var clockMs = 0L
     private var loop: Job? = null
 
     var state by mutableStateOf(sim.step(0.1, 0)); private set
+    var zone by mutableStateOf(DriveZone.READY); private set
     var trip by mutableStateOf(TripRecorder(2.0)); private set
     var summary by mutableStateOf<TripSummary>(trip.summary()); private set
     var missing by mutableStateOf(listOf<String>()); private set
@@ -76,6 +80,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 clockMs += 100
                 val s = sim.step(0.1, clockMs)
                 state = s
+                zone = zones.update(s)
                 trip.add(s); fuel.add(s)
                 if (++n % 5 == 0) { summary = trip.summary(); missing = fuel.missing(); checkAlerts(s) }
                 if (n % 10 == 0) {

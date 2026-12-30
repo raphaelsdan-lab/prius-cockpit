@@ -32,11 +32,11 @@ class Awt(private val g: Graphics2D, override val width: Float, override val hei
 fun main(a: Array<String>) {
     System.setProperty("java.awt.headless", "true")
     val fonts = File(a[0]); val out = File(a[1]).apply { mkdirs() }
-    val sim = PriusSimulator(); val trip = TripRecorder(); val states = mutableListOf<CockpitFrame>()
+    val sim = PriusSimulator(); val zones = ZoneTracker(); val trip = TripRecorder(); val states = mutableListOf<CockpitFrame>()
     for (i in 0..4000) {
         if (i == 2600) sim.overheat = true
         val s = sim.step(0.1, i * 100L); trip.add(s)
-        states += CockpitFrame(s, s.rpm!!.toFloat(), s.speed!!.toFloat(), s.hvPower!!.toFloat(), if (s.hvTempMax!! >= 45) "Batterie hybride : ${s.hvTempMax!!.toInt()} °C" else null, true)
+        states += CockpitFrame(s, s.rpm!!.toFloat(), s.speed!!.toFloat(), s.hvPower!!.toFloat(), zones.update(s), if (s.hvTempMax!! >= 45) "Batterie hybride : ${s.hvTempMax!!.toInt()} °C" else null, true)
     }
     fun save(name: String, w: Int, h: Int, draw: (Surface2D) -> Unit) {
         val im = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB); val g = im.createGraphics()
@@ -45,13 +45,13 @@ fun main(a: Array<String>) {
         draw(Awt(g, w.toFloat(), h.toFloat(), fonts)); ImageIO.write(im, "png", File(out, "$name.png"))
     }
     val day = CockpitRenderer(Palette.DAY)
-    val ev = states.last { it.state.mode == DriveMode.EV && it.speed > 25 && it.alert == null }
+    val ev = states.last { it.zone == DriveZone.ECO && it.state.rpm == 0.0 && it.speed > 25 && it.alert == null }
     val eng = states.filter { it.alert == null && it.state.timeMs > 90_000 }.maxBy { it.rpm }
-    val regen = states.last { it.state.mode == DriveMode.REGEN && it.speed in 25f..70f && it.alert == null }
+    val regen = states.last { it.zone == DriveZone.CHARGE && it.speed in 25f..70f && it.alert == null }
     val hot = states.last { it.alert != null && it.speed > 40 }
-    save("cockpit-ev", 1852, 842) { day.landscape(it, ev) }
-    save("cockpit-thermique", 1852, 842) { day.landscape(it, eng) }
-    save("cockpit-regen", 1852, 842) { day.landscape(it, regen) }
+    save("cockpit-eco", 1852, 842) { day.landscape(it, ev) }
+    save("cockpit-power", 1852, 842) { day.landscape(it, eng) }
+    save("cockpit-charge", 1852, 842) { day.landscape(it, regen) }
     save("cockpit-alerte", 1852, 842) { day.landscape(it, hot) }
     save("cockpit-nuit", 1852, 842) { CockpitRenderer(Palette.NIGHT).landscape(it, eng) }
     save("cadran", 800, 800) { day.square(it, eng) }

@@ -2,9 +2,9 @@
 
 Tableau de bord Android gratuit et hors ligne pour la Toyota Prius 2 (2005), pensé pour un adaptateur Vgate iCar Pro BLE 4.0 et un mélange E85 / SP95-E10.
 
-![Compteur en mode thermique](docs/captures/cockpit-thermique.png)
+![Compteur en zone POWER](docs/captures/cockpit-power.png)
 
-**État : version 0.2, mode démo.** Toutes les valeurs sont simulées et l'app ne se connecte pas encore à la voiture.
+**État : version 0.3, mode démo.** Toutes les valeurs sont simulées et l'app ne se connecte pas encore à la voiture.
 
 ## Installer l'app
 

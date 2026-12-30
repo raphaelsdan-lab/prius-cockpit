@@ -34,6 +34,29 @@ data class VehicleState(
     val blockDelta: Double? get() = if (blocks.size < 2) null else blocks.max() - blocks.min()
 }
 
+/** Zone de conduite affichée au conducteur, dans l'esprit des hybrides Toyota récentes. */
+enum class DriveZone(val label: String) { READY("PRÊT"), CHARGE("CHARGE"), ECO("ÉCO"), POWER("POWER") }
+
+/**
+ * Déduit la zone de la puissance demandée. La puissance du moteur est estimée (charge x régime), pas mesurée.
+ * Deux seuils différents à l'entrée et à la sortie de POWER évitent que l'affichage clignote.
+ */
+class ZoneTracker(private val enterKw: Double = 20.0, private val leaveKw: Double = 15.0) {
+    private var power = false
+
+    fun update(s: VehicleState): DriveZone {
+        val engineKw = (s.load ?: 0.0) / 100 * (s.rpm ?: 0.0) / 5000 * 57
+        val total = engineKw + maxOf(s.hvPower ?: 0.0, 0.0)
+        power = total >= if (power) leaveKw else enterKw
+        return when {
+            s.mode == DriveMode.REGEN -> DriveZone.CHARGE
+            (s.speed ?: 0.0) <= 0.0 -> DriveZone.READY
+            power -> DriveZone.POWER
+            else -> DriveZone.ECO
+        }
+    }
+}
+
 /** Lissage exponentiel indépendant du nombre d'images par seconde, pour une aiguille fluide entre deux mesures. */
 class Smoother(private val tauSeconds: Double) {
     var value = 0.0
